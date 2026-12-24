@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>chladni live</title>
+<meta name="description" content="Chladni patterns drawn live from sound in the browser, from a simulated vibrating plate.">
+<meta name="theme-color" content="#111111">
+<link rel="canonical" href="https://chladni.stereotib.com/">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="chladni live">
+<meta property="og:description" content="Chladni patterns drawn live from sound in the browser, from a simulated vibrating plate.">
+<meta property="og:url" content="https://chladni.stereotib.com/">
+<meta property="og:image" content="https://chladni.stereotib.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="chladni live">
+<meta name="twitter:description" content="Chladni patterns drawn live from sound in the browser, from a simulated vibrating plate.">
+<meta name="twitter:image" content="https://chladni.stereotib.com/og-image.png">
+</head>
+<body>
+<canvas id="plate"></canvas>
+<div id="hint" hidden>h panel · f fullscreen</div>
+<div id="toast" aria-hidden="true"></div>
+<button id="fs" type="button" aria-label="fullscreen" title="fullscreen (f)" hidden>
+  <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true"><path d="M4 10V4h6M18 4h6v6M24 18v6h-6M10 24H4v-6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+</button>
+<section id="about" class="win" hidden>
+  <header class="bar"><span>about</span><button id="aboutClose" type="button" aria-label="close">x</button></header>
+  <div class="inner">
+    <p>chladni patterns, live from sound.</p>
+    <p>1. pick an input (mic, system audio or a file)<br>2. play something<br>3. move your cursor to move the exciter. hand follows it, fixed holds one point, auto lets the music move it<span class="key"> (switch with e)</span></p>
+    <p>system audio works in chrome and edge on desktop. pick "entire screen" (german "Gesamter Bildschirm") and switch on "share system audio".</p>
+    <p>everything stays in your browser, no audio is recorded or sent anywhere, no cookies and no tracking, only your panel settings are remembered in your browser.</p>
+    <p><small>by @stereotib</small></p>
+  </div>
+</section>
+<section id="panel" class="win" hidden>
+  <header class="bar" id="panelBar" role="button" tabindex="0"><span>chladni <small class="key">(h)</small></span><span id="panelMark">+</span></header>
+  <div class="inner" id="panelBody" hidden>
+    <div class="row">
+      <span>input</span>
+      <div class="btns">
+        <button id="bMic" type="button">mic</button>
+        <button id="bSys" type="button">system</button>
+        <button id="bFile" type="button">file</button>
+        <button id="bStop" type="button">stop</button>
+      </div>
+    </div>
+    <small id="sysNote" hidden>system audio works in chrome and edge on desktop</small>
+    <small id="input">no input</small>
+    <label class="row"><span>render <small class="key">(r)</small></span>
+      <select id="render"><option value="ascii">ascii</option><option value="draw">drawn</option></select>
+    </label>
+    <label class="row" id="rowFont"><span>font</span>
+      <select id="font"></select>
+    </label>
+    <div class="row" id="rowFontFile"><span></span><button id="fontFile" type="button">load font file</button></div>
+    <label class="row" id="rowCharset"><span>charset</span>
+      <input id="charset" type="text" spellcheck="false">
+    </label>
+    <label class="row"><span>exciter <small class="key">(e)</small></span>
+      <select id="exciter"></select>
+    </label>
+    <div class="row"><span></span><small id="excHelp"></small></div>
+    <label class="row"><span>show point <small class="key">(m)</small></span>
+      <input id="showPoint" type="checkbox">
+    </label>
+    <label class="row" id="rowChar" title="how much of the sound drives the plate (all of it or only its strongest tones)"><span id="charLabel">character</span>
+      <input id="character" type="range" min="0" max="1" step="0.01" value="0.25">
+    </label>
+    <div class="row ends"><span></span><small><span>texture</span><span>figures</span></small></div>
+    <small id="tip" hidden></small>
+    <label class="row"><span>theme</span>
+      <select id="theme"><option value="dark">dark</option><option value="light">light</option></select>
+    </label>
+    <div class="row"><span>record</span><button id="rec" type="button">record</button></div>
+    <div id="msg"></div>
+    <div id="media" hidden></div>
+  </div>
+</section>
+<input id="fontInput" type="file" accept=".ttf,.otf,.woff,.woff2" hidden>
+<input id="audioInput" type="file" accept="audio/*,video/*" hidden>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
