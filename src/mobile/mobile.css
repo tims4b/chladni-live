@@ -46,10 +46,10 @@ html.mobile #panel, html.mobile #about, html.mobile #hint, html.mobile #fs { dis
 .m-demo { position: relative; height: 110px; border: 1px solid var(--fg); overflow: hidden; }
 .m-demo span { position: absolute; display: grid; place-items: center; box-sizing: border-box; }
 .m-demo-ring { right: 16px; bottom: 12px; width: 36px; height: 36px; animation: m-demo-ring 7s ease-in-out infinite; }
-.m-demo-btn { right: 18px; bottom: 14px; width: 32px; height: 32px; border: 1px solid var(--fg); background: var(--bg); opacity: 0; animation: 7s ease-in-out infinite; }
-.m-demo-sound { animation-name: m-demo-sound; }
-.m-demo-tune { animation-name: m-demo-tune; }
-.m-demo-more { animation-name: m-demo-more; }
+.m-demo-btn { right: 18px; bottom: 14px; width: 32px; height: 32px; border: 1px solid var(--fg); background: var(--bg); opacity: 0; }
+.m-demo-sound { animation: m-demo-sound 7s ease-in-out infinite; }
+.m-demo-tune { animation: m-demo-tune 7s ease-in-out infinite; }
+.m-demo-more { animation: m-demo-more 7s ease-in-out infinite; }
 .m-demo-strip { right: 0; bottom: 8px; width: 9px; height: 44px; border: 1px solid var(--fg); border-right: 0; opacity: 0; animation: m-demo-strip 7s ease-in-out infinite; }
 @keyframes m-demo-sound { 0%, 12% { opacity: 0; transform: none; } 24%, 50% { opacity: 1; transform: translate(0, -56px); } 60%, 100% { opacity: 0; transform: none; } }
 @keyframes m-demo-tune { 0%, 12% { opacity: 0; transform: none; } 24%, 50% { opacity: 1; transform: translate(-40px, -40px); } 60%, 100% { opacity: 0; transform: none; } }
@@ -111,4 +111,17 @@ html.mobile #panel, html.mobile #about, html.mobile #hint, html.mobile #fs { dis
   .m-sheet.win { top: 0; bottom: 0; width: 340px; max-width: 100%; max-height: none; border-width: 0; animation: none; box-sizing: content-box; }
   .m-sheet.win[data-side="right"] { right: auto; padding-right: 0; border-right-width: 1px; }
   .m-sheet.win[data-side="left"] { left: auto; padding-left: 0; border-left-width: 1px; }
+}
+
+/* Flache Fenster: breitere, dichtere Karten, damit nichts gescrollt werden muss */
+@media (orientation: landscape) {
+  .m-card.win { max-width: 480px; }
+  .m-card .inner { padding: 10px 14px; gap: 8px; }
+}
+@media (max-height: 400px) {
+  .m-intro { padding-top: 4px; padding-bottom: 4px; }
+  .m-demo { height: 96px; }
+  .m-demo-ring { bottom: 6px; }
+  .m-demo-btn { bottom: 8px; }
+  .m-demo-strip { bottom: 2px; }
 }
