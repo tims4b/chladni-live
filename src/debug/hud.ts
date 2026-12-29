@@ -26,6 +26,8 @@ export function createHud(switches: Switches): (s: Summary, scene: Scene) => voi
     switches.fps !== null ? `${T.fps} ${switches.fps}` : '',
     switches.dirty ? T.dirty : '',
     switches.plain ? T.plain : '',
+    switches.physhz !== null ? `${T.physhz} ${switches.physhz}` : '',
+    switches.modes !== null ? `${T.modes} ${switches.modes}` : '',
   ].filter(Boolean);
   const f = (v: number) => v.toFixed(1);
   // einmal nach dem Start; der Test selbst kostet ein Bild

@@ -11,6 +11,10 @@ export interface Switches {
   dirty: boolean;
   /** Leeres Bild ohne Zeichen, als Grundaufwand. */
   plain: boolean;
+  /** Feld hoechstens so oft pro Sekunde berechnen; gezeichnet wird weiter mit voller Rate. */
+  physhz: number | null;
+  /** Nur die ersten Moden summieren. */
+  modes: number | null;
 }
 
 /** Die Schalter wirken nur mit ?debug=1. */
@@ -19,7 +23,15 @@ export function parseSwitches(q: URLSearchParams, debugOn: boolean): Switches {
     const v = Number(q.get(name));
     return debugOn && Number.isFinite(v) && v > 0 ? v : null;
   };
-  return { dpr: positive('dpr'), fps: positive('fps'), dirty: debugOn && q.get('dirty') === '1', plain: debugOn && q.get('plain') === '1' };
+  const modes = positive('modes');
+  return {
+    dpr: positive('dpr'),
+    fps: positive('fps'),
+    dirty: debugOn && q.get('dirty') === '1',
+    plain: debugOn && q.get('plain') === '1',
+    physhz: positive('physhz'),
+    modes: modes === null ? null : Math.max(1, Math.floor(modes)),
+  };
 }
 
 /** Laesst hoechstens fps Bilder pro Sekunde durch, im Mittel genau, auch wenn der Bildschirmtakt nicht aufgeht. */

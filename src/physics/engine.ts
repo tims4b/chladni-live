@@ -129,6 +129,9 @@ export class FieldEngine {
   /** Nur mit Messanzeige gesetzt. */
   clock: StageClock | null = null;
 
+  /** Versuch (?debug=1): nur die ersten Moden summieren. */
+  maxModes = Infinity;
+
   /** Slew-Limit: Zustand der normierten q-Form und Statistik (Diagnose). */
   private readonly sRe: Float64Array;
   private readonly sIm: Float64Array;
@@ -226,7 +229,7 @@ export class FieldEngine {
     }
     if (Number.isFinite(slew)) this.limit(slew, fade, dt, qTau);
     this.clock?.lap('weights');
-    this.plate.superpose(this.qRe, this.qIm, this.re, this.im);
+    this.plate.superpose(this.qRe, this.qIm, this.re, this.im, this.maxModes);
     this.clock?.lap('sum');
     this.phase.apply(this.re, this.im, out, dt);
     if (this.clock) {

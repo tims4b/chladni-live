@@ -3,10 +3,10 @@ import { FrameLimiter, FrameStats, parseSwitches, verdict } from '../src/debug/m
 import { changedCells } from '../src/render/dirty';
 
 describe('switches', () => {
-  const q = new URLSearchParams('dpr=1.5&fps=30&dirty=1&plain=1');
+  const q = new URLSearchParams('dpr=1.5&fps=30&dirty=1&plain=1&physhz=20&modes=12.7');
   it('work only with debug', () => {
-    expect(parseSwitches(q, true)).toEqual({ dpr: 1.5, fps: 30, dirty: true, plain: true });
-    expect(parseSwitches(q, false)).toEqual({ dpr: null, fps: null, dirty: false, plain: false });
+    expect(parseSwitches(q, true)).toEqual({ dpr: 1.5, fps: 30, dirty: true, plain: true, physhz: 20, modes: 12 });
+    expect(parseSwitches(q, false)).toEqual({ dpr: null, fps: null, dirty: false, plain: false, physhz: null, modes: null });
     expect(parseSwitches(new URLSearchParams('dpr=x&fps=-5'), true)).toMatchObject({ dpr: null, fps: null });
   });
 });

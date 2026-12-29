@@ -119,6 +119,8 @@ export const TEXTS = {
     none: "none",
     dirty: "dirty",
     plain: "plain",
+    physhz: "physhz",
+    modes: "modes",
     smooth: "smooth",
     scriptBound: "script bound",
     gpuBound: "gpu or compositing bound",

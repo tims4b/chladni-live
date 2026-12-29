@@ -485,6 +485,9 @@ async function main() {
   view.dirty = switches.dirty;
   view.plain = switches.plain;
   const limiter = switches.fps !== null ? new FrameLimiter(switches.fps) : null;
+  const physLimiter = switches.physhz !== null ? new FrameLimiter(switches.physhz) : null;
+  /** Zeit seit dem letzten Physiklauf (nur mit ?physhz=). */
+  let physDt = 0;
   /** Fenstergroesse, zu der die Platte gewaehlt wurde (Handy: Spielraum fuer die Browserleiste) */
   let plateSize = { w: window.innerWidth, h: window.innerHeight };
   const layout = () => {
@@ -830,6 +833,12 @@ async function main() {
     const live = input && analyser ? analyser.update(dt) : false;
     clock?.lap('audio');
     cur.engine.clock = clock;
+    if (switches.modes !== null) cur.engine.maxModes = switches.modes;
+    // mit ?physhz= laeuft die Feldberechnung seltener und bekommt die ganze Zeit seit dem letzten Lauf
+    const physics = !physLimiter || physLimiter.ready(now);
+    if (physLimiter) physDt = Math.min(0.25, physDt + dt);
+    const step = physLimiter ? physDt : dt;
+    if (physics) physDt = 0;
     const level = gate.step(dt, !!input, !!analyser && !analyser.processor.silent); // Sweep haengt am absoluten Pegel (mit Hysterese), nicht am gewhiteten
     const t = now / 1000;
     if (live && analyser && input) {
@@ -864,7 +873,7 @@ async function main() {
         }
       }
       clock?.lap('drive');
-      cur.engine.update(hz, amps, cur.part, params.eta, 1, dt, cur.field, params.tilt, sh.slew, analyser.processor.fade, params.focus, params.qTauMs / 1000, alt);
+      if (physics) cur.engine.update(hz, amps, cur.part, params.eta, 1, step, cur.field, params.tilt, sh.slew, analyser.processor.fade, params.focus, params.qTauMs / 1000, alt);
       if (overlay.visible) shares?.add(cur.plateHz, shaper.amps, cur.part, params.eta, 1, params.tilt);
     } else if (!input || level > 0) {
       // Idle-Sweep (kein Input, oder Input still seit mehr als 5 s)
@@ -886,7 +895,7 @@ async function main() {
       exciter.participation(cur.plate, t, autoPoint(), cur.part);
       // Einblenden (Start, nach Stille): Formverlauf auf ca. 1 s begrenzt
       clock?.lap('drive');
-      cur.engine.update(idleBand, idleAmp, cur.part, cur.plate.defaultEta, 1, dt, cur.field, 0, gate.rising ? 1 / 1 : Infinity);
+      if (physics) cur.engine.update(idleBand, idleAmp, cur.part, cur.plate.defaultEta, 1, step, cur.field, 0, gate.rising ? 1 / 1 : Infinity);
     }
     if (input && analyser && now - lastStats > 500) {
       lastStats = now;
