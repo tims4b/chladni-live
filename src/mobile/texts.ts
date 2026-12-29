@@ -30,8 +30,8 @@ export const TEXTS = {
     touchTitle: "touch the plate",
     touchText: "drag your finger to move the spot that shakes it.",
     // Karte 4
-    ringTitle: "one ring, three buttons",
-    ringText: "tap the ring for sound, tune and more. get rid of it by dragging it to the edge.",
+    ringTitle: "this little ring",
+    ringText: "tap it for settings or get rid of it by dragging it to the edge.",
   },
   ring: {
     // Woerter unter den drei Knoepfen am Ring
