@@ -65,3 +65,16 @@ button, select, input { font: inherit; color: inherit; }
 .bar.draggable { touch-action: none; user-select: none; }
 #panelBar.draggable, #about .bar.draggable { cursor: grab; }
 body.dragging, body.dragging * { cursor: grabbing !important; user-select: none !important; }
+
+/* Touch-Geraete (Tablet): gleiches Aussehen, aber alle Ziele mindestens 44 Punkte hoch */
+@media (pointer: coarse) {
+  .win .bar { min-height: 44px; }
+  .win .bar button { min-width: 44px; min-height: 44px; }
+  #panel button, #panel select, #panel input[type=text] { height: 44px; font-size: 16px; }
+  #panel input[type=range] { height: 44px; }
+  #panel input[type=checkbox] { width: 44px; height: 44px; }
+  #charLabel { display: flex; align-items: center; min-height: 44px; }
+  #fs { width: 44px; height: 44px; right: 4px; bottom: 4px; display: grid; place-items: center; }
+  #panel { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  #about { bottom: calc(52px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 66px - env(safe-area-inset-bottom)); }
+}

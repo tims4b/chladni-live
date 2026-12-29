@@ -17,6 +17,7 @@ export interface Ring {
   setVisible(on: boolean): void;
   /** Kurzer Hinweis neben dem Ring. */
   hint(text: string): void;
+  clearHint(): void;
   /** Dauerhafter, antippbarer Hinweis mit Zeichen am Ring; null nimmt ihn zurueck. */
   alert(text: string | null, onTap?: () => void): void;
   setRecording(on: boolean): void;
@@ -179,6 +180,10 @@ export function createRing(open: (target: FanTarget) => void): Ring {
       render();
     },
     hint: showNote,
+    clearHint() {
+      note = null;
+      render();
+    },
     alert(text, onTap) {
       warningTap = onTap;
       if (text === warning) return;

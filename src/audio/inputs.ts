@@ -14,6 +14,10 @@ export interface AudioInput {
   stop(): void;
   /** Wird aufgerufen, wenn der Eingang von aussen endet (Freigabe beendet), optional mit einer Meldung fuer die Anzeige. */
   onEnded?: (message?: string) => void;
+  /** true, wenn gerade nichts ankommt, obwohl der Eingang laufen sollte (Anruf, App-Wechsel). */
+  broken(): boolean;
+  /** Nach einer Unterbrechung weiterspielen; aus einem Tipp heraus aufrufen. */
+  resume?(): void;
 }
 
 export class InputError extends Error {
@@ -111,6 +115,7 @@ export async function openSystemAudio(ctx: AudioContext): Promise<AudioInput> {
     source: src,
     stream: new MediaStream(audio),
     info,
+    broken: () => audio[0].readyState === 'ended',
     stop() {
       audio.forEach((t) => t.stop());
       src.disconnect();
@@ -153,6 +158,7 @@ export async function openMic(ctx: AudioContext, deviceId?: string): Promise<Aud
     source: src,
     stream,
     info: describeTrack(track),
+    broken: () => track.readyState === 'ended' || track.muted,
     stop() {
       stream.getTracks().forEach((t) => t.stop());
       src.disconnect();
@@ -162,13 +168,29 @@ export async function openMic(ctx: AudioContext, deviceId?: string): Promise<Aud
   return input;
 }
 
-export function openFile(ctx: AudioContext, file: File, host: HTMLElement): AudioInput {
+/** Ein paar Abtastwerte Stille als WAV. */
+const SILENCE = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA';
+
+/**
+ * iOS erlaubt das Abspielen nur aus einem Tipp heraus, die Dateiauswahl meldet sich aber spaeter.
+ * Deshalb wird das Abspiel-Element schon beim Tippen angelegt und einmal gestartet.
+ */
+export function primeMedia(): HTMLVideoElement {
+  const el = document.createElement('video');
+  el.setAttribute('playsinline', '');
+  el.src = SILENCE;
+  void el.play()?.catch(() => {});
+  return el;
+}
+
+export function openFile(ctx: AudioContext, file: File, host: HTMLElement, primed?: HTMLMediaElement): AudioInput {
   const isVideo = file.type.startsWith('video/');
   if (!isVideo && !file.type.startsWith('audio/')) {
     throw new InputError('badfile', `"${file.name}" is not an audio or video file.`);
   }
   const url = URL.createObjectURL(file);
-  const el = document.createElement(isVideo ? 'video' : 'audio');
+  const el = primed ?? document.createElement(isVideo ? 'video' : 'audio');
+  el.setAttribute('playsinline', '');
   el.src = url;
   el.controls = true;
   el.loop = true;
@@ -182,6 +204,10 @@ export function openFile(ctx: AudioContext, file: File, host: HTMLElement): Audi
     source: src,
     stream: dest.stream,
     info: { file: file.name, type: file.type || '(unknown)', size: `${Math.round(file.size / 1024)} kb` },
+    broken: () => el.paused,
+    resume() {
+      if (el.paused) void el.play().catch(() => {});
+    },
     stop() {
       el.pause();
       src.disconnect();

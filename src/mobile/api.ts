@@ -13,6 +13,10 @@ export interface AppApi {
   /** Wird nach jedem Start und Ende eines Eingangs gerufen. */
   onInput(fn: () => void): void;
   stop(): void;
+  /** true, wenn der Ton ausgefallen oder unterbrochen ist. */
+  soundStopped(): boolean;
+  /** Aus einem Tipp heraus aufrufen. */
+  restart(): void;
   /** Pegel des Eingangs, 0 bis 1. */
   level(): number;
   moves(): 'touch' | 'auto';

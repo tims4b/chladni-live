@@ -1,6 +1,12 @@
-// Aufnahme: Canvas-Stream plus Audio-Spur des Inputs, Download als webm.
+// Aufnahme: Canvas-Stream plus Audio-Spur des Inputs, Download als webm oder mp4.
 
-export const MIME_CANDIDATES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+export const MIME_CANDIDATES = [
+  'video/webm;codecs=vp9,opus',
+  'video/webm;codecs=vp8,opus',
+  'video/webm',
+  'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+  'video/mp4',
+];
 
 export function pickMime(supported: (m: string) => boolean): string {
   return MIME_CANDIDATES.find(supported) ?? '';
@@ -16,9 +22,10 @@ export function canRecord(): boolean {
   );
 }
 
-export function recordingName(d: Date): string {
+/** Dateiname mit der Endung zum tatsaechlichen Format. */
+export function recordingName(d: Date, type = 'video/webm'): string {
   const p = (n: number) => String(n).padStart(2, '0');
-  return `chladni-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.webm`;
+  return `chladni-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${type.startsWith('video/mp4') ? 'mp4' : 'webm'}`;
 }
 
 export interface Recorder {
@@ -40,7 +47,7 @@ export function startRecording(canvas: HTMLCanvasElement, audio: MediaStream | n
     const blob = new Blob(chunks, { type: mr.mimeType || 'video/webm' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = recordingName(new Date());
+    a.download = recordingName(new Date(), blob.type);
     document.body.append(a);
     a.click();
     a.remove();

@@ -6,6 +6,7 @@ import { EXCITER_MODES, Exciter, defaultExciterMode, pointerToPlate, type Excite
 import { makeDraggable } from './ui/drag';
 import { Chrome, chromeKey, type PointerSample } from './ui/chrome';
 import { nextRenderMode, panelRows, RENDER_LABEL, RENDER_MODES, type RenderMode } from './ui/renderMode';
+import { createWakeLock } from './audio/wakeLock';
 import { canRecord, startRecording, type Recorder } from './ui/record';
 import type { AltPath } from './physics/engine';
 import { DEFAULT_PEAKS, PeakTracker, pickPeaks } from './audio/peaks';
@@ -13,7 +14,7 @@ import { SweepGate, SweepOsc } from './audio/sweep';
 import { BandAnalyser } from './audio/analysis';
 import { GroupShares, formatReport } from './audio/diag';
 import { DEFAULT_PARAMS, DebugOverlay, type Params } from './ui/debug';
-import { InputError, openFile, openMic, openSystemAudio, systemAudioSupported, type AudioInput } from './audio/inputs';
+import { InputError, openFile, openMic, openSystemAudio, primeMedia, systemAudioSupported, type AudioInput } from './audio/inputs';
 import { DEFAULT_CELL, DEFAULT_CHARSET, View } from './render/view';
 import { DENSITIES, cellSize, needsRebuild, type Density } from './mobile/logic';
 import { createShell } from './mobile/shell';
@@ -366,6 +367,11 @@ async function main() {
   // Audio
   let ctx: AudioContext | null = null;
   let input: AudioInput | null = null;
+  /** Der Eingang ist von selbst ausgefallen (nicht durch "stop"). */
+  let lost = false;
+  const coarse = window.matchMedia('(pointer: coarse)');
+  const wakeLock = createWakeLock(() => coarse.matches && input !== null);
+  inputListeners.push(wakeLock.update);
   const inputEl = $('input');
   const ensureAudio = () => {
     if (!ctx) {
@@ -383,6 +389,7 @@ async function main() {
     return `phase stats: ${s.frames} frames with signal, circular ${s.circular} (${pct}%), min ratio ${s.minRatio.toFixed(3)}, longest hold ${s.longestHold} frames`;
   };
   const stopInput = () => {
+    lost = false;
     if (!input) return;
     input.onEnded = undefined;
     input.stop();
@@ -410,6 +417,7 @@ async function main() {
       input.onEnded = (message) => {
         msg.textContent = message ?? `the ${label} input ended.`;
         stopInput();
+        lost = true;
       };
       inputEl.textContent = `${label}, ${Object.values(input.info).slice(0, 2).join(', ').toLowerCase()}`;
       inputStarted();
@@ -433,10 +441,13 @@ async function main() {
   const audioIn = $<HTMLInputElement>('audioInput');
   const pickFile = () => audioIn.click();
   $('bFile').addEventListener('click', pickFile);
+  let primed: HTMLMediaElement | undefined;
   audioIn.addEventListener('change', () => {
     const f = audioIn.files?.[0];
     audioIn.value = '';
-    if (f) void startInput('file', (c) => openFile(c, f, $('media')));
+    const el = primed;
+    primed = undefined;
+    if (f) void startInput('file', (c) => openFile(c, f, $('media'), el));
   });
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => {
@@ -672,11 +683,20 @@ async function main() {
   const api: AppApi = {
     startMic,
     pickFile() {
-      ensureAudio(); // Audiokontext noch im Tipp anlegen
+      ensureAudio(); // Audiokontext und Abspiel-Element noch im Tipp anlegen
+      primed = primeMedia();
       pickFile();
     },
     inputKind: () => (input ? (input.kind === 'file' ? 'file' : 'mic') : null),
     onInput: (fn) => void inputListeners.push(fn),
+    soundStopped: () => lost || (input !== null && (ctx!.state !== 'running' || input.broken())),
+    restart() {
+      if (lost || (input?.kind === 'mic' && input.broken())) void startMic();
+      else {
+        ensureAudio();
+        input?.resume?.();
+      }
+    },
     stop: stopInput,
     level() {
       if (!input || !analyser) return 0;
@@ -713,6 +733,20 @@ async function main() {
     canFullscreen: () => canFullscreen,
     toggleFullscreen,
   };
+  // Nach einer Unterbrechung weitermachen: beim Zurueckkommen und beim naechsten Tippen
+  const wakeAudio = () => {
+    if (document.hidden) return;
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {});
+    if (shell.mobile) input?.resume?.();
+    wakeLock.update();
+  };
+  document.addEventListener('visibilitychange', wakeAudio);
+  window.addEventListener('pageshow', wakeAudio);
+  // iOS zaehlt das Loslassen als Geste, nicht das Aufsetzen
+  for (const type of ['pointerdown', 'pointerup', 'click']) window.addEventListener(type, wakeAudio, true);
+  // Auf Touch-Geraeten ohne Aufnahmeformat verschwindet die Zeile
+  if (coarse.matches && !canRecord()) recBtn.parentElement!.hidden = true;
+
   if (shell.mobile) applyDevice(true);
   ui?.attach(api);
   shell.onChange((mobile) => {
