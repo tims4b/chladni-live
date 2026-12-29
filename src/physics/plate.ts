@@ -84,21 +84,61 @@ export class Plate {
     return out;
   }
 
-  /** w = Summe q_n phi_n (komplex), ohne Phasenrotation. */
+  /** Arbeitsliste fuer superpose: Moden mit Gewicht. */
+  private active: Int32Array | null = null;
+
+  /**
+   * w = Summe q_n phi_n (komplex), ohne Phasenrotation. count: nur die ersten Moden.
+   * Vier Moden je Durchlauf sparen Speicherzugriffe (deutlich ohne JIT-Compiler). Math.fround rundet nach
+   * jedem Schritt wie das Speichern im Float32Array, das Ergebnis ist bitgleich zur Schleife je Mode.
+   */
   superpose(
     qRe: ArrayLike<number>,
     qIm: ArrayLike<number>,
     re: Float32Array,
     im: Float32Array,
+    count = this.nModes,
   ): void {
     re.fill(0);
     im.fill(0);
-    for (let n = 0; n < this.nModes; n++) {
+    const active = (this.active ??= new Int32Array(this.nModes));
+    let k = 0;
+    for (let n = 0, end = Math.min(count, this.nModes); n < end; n++) if (qRe[n] !== 0 || qIm[n] !== 0) active[k++] = n;
+    const f = Math.fround;
+    const cells = this.nCells;
+    let j = 0;
+    for (; j + 4 <= k; j += 4) {
+      const n0 = active[j];
+      const n1 = active[j + 1];
+      const n2 = active[j + 2];
+      const n3 = active[j + 3];
+      const a0 = qRe[n0];
+      const a1 = qRe[n1];
+      const a2 = qRe[n2];
+      const a3 = qRe[n3];
+      const b0 = qIm[n0];
+      const b1 = qIm[n1];
+      const b2 = qIm[n2];
+      const b3 = qIm[n3];
+      const m0 = this.modes[n0];
+      const m1 = this.modes[n1];
+      const m2 = this.modes[n2];
+      const m3 = this.modes[n3];
+      for (let i = 0; i < cells; i++) {
+        const x = m0[i];
+        const y = m1[i];
+        const z = m2[i];
+        const w = m3[i];
+        re[i] = f(f(f(re[i] + a0 * x) + a1 * y) + a2 * z) + a3 * w;
+        im[i] = f(f(f(im[i] + b0 * x) + b1 * y) + b2 * z) + b3 * w;
+      }
+    }
+    for (; j < k; j++) {
+      const n = active[j];
       const a = qRe[n];
       const b = qIm[n];
-      if (a === 0 && b === 0) continue;
       const m = this.modes[n];
-      for (let i = 0; i < this.nCells; i++) {
+      for (let i = 0; i < cells; i++) {
         re[i] += a * m[i];
         im[i] += b * m[i];
       }
