@@ -114,6 +114,25 @@ safari draws the characters on the canvas softer than chrome, on the same screen
 - **one text file**: all visible and screen reader texts of the phone layout are in `src/mobile/texts.ts`, so they can be edited without reading code. a test checks them.
 - **sound**: the audio context is resumed when the page comes back and on the next tap, the screen stays on while an input runs on touch devices, and recordings get the file extension of their actual format.
 
+## error texts on phones
+
+- **three microphone texts**: declined, not usable here (no api, no secure context, a browser built into another app) and no microphone need different next steps. one shared text sent people to settings that could not help.
+- **user agent only for the wording**: an in app browser is recognised to choose the text. the request is always made, directly inside the tap, so a browser that does allow it keeps working.
+- **plate failures**: the message takes the place of the figure and a tap loads again. desktop keeps its line in the panel.
+- **recording failures**: a short notice at the top, also when the recorder stops without any data.
+
+## file picker on touch devices
+
+- **audio only**: with `video/*` in the list ios offers the photo library instead of the files app, so touch devices get `audio/*` and the common extensions. desktop keeps audio and video.
+- **extensions count**: some files arrive without a type, so a known extension is enough. whether it plays is decided by the player, which reports files it cannot decode.
+
+## measuring on phones
+
+- **a meter on the device**: emulators on a computer report script time only and do not behave like a phone's graphics chip. with `?debug=1` touch devices show frame rate, times and canvas size in a small box that fits a screenshot.
+- **switches for experiments**: `?dpr=`, `?fps=`, `?dirty=1` and `?plain=1` work only together with `?debug=1`. none of them is a default until a real phone shows that it helps.
+- **dirty drawing**: it redraws only changed characters. edges of neighbouring characters can differ slightly from a full redraw, so it stays an experiment.
+- **less work per frame**: theme colours are read when the theme changes, the pixel positions of the drawn look are computed once per size, and nothing is drawn while the intro cards hide the plate. the picture is pixel identical.
+
 ## tried and dropped
 
 - **150 modes per plate** (exported and measured): eigenvalues are converged (6 mm against 3 mm within 0.03 % up to mode 150), shapes and fixtures matched, and the frame time stayed fine (5 to 9 ms with the page). it did not improve the product: texture became almost only white with hardly any motion, because 150 modes spread the energy so evenly that no figure stands out. cost was 15 MB of data and about 4 times the superposition time. back to 40.

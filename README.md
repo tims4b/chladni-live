@@ -12,7 +12,7 @@ On phones the app has its own layout: four short intro cards, then a single ring
 
 ## editing the mobile texts
 
-All texts of the phone layout are in [src/mobile/texts.ts](src/mobile/texts.ts). Change only what is between the quotes, keep the keys and the quotes, and save. With `npm run dev` the page updates by itself. `npm test` fails on an empty text, a colon or a dash and names the key.
+All texts of the phone layout are in [src/mobile/texts.ts](src/mobile/texts.ts). Change only what is between the quotes, keep the keys and the quotes, and save. With `npm run dev` the page updates by itself. `npm test` fails on an empty text, a colon, a dash or a capital letter and names the key.
 
 ## what is physical
 
