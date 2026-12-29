@@ -9,7 +9,7 @@ const KEYS: Record<string, string[]> = {
   more: ['title', 'record', 'fullscreen', 'about', 'intro'],
   about: ['first', 'second', 'third'],
   meter: ['fps', 'average', 'worst', 'frame', 'slow', 'compute', 'audio', 'drive', 'weights', 'sum', 'phase', 'peak', 'runs', 'jsTest', 'wasm', 'yes', 'no', 'draw', 'other', 'canvas', 'css', 'device', 'dpr', 'cells', 'switches', 'none', 'dirty', 'plain', 'physhz', 'modes', 'smooth', 'scriptBound', 'gpuBound'],
-  hints: ['tapRing', 'soundStopped', 'ringBack', 'loading', 'badFile', 'micUnusable', 'micMissing', 'plateFailed', 'recordFailed'],
+  hints: ['tapRing', 'soundStopped', 'ringBack', 'loading', 'badFile', 'micUnusable', 'micMissing', 'plateFailed', 'recordFailed', 'rotate'],
 };
 
 describe('mobile texts', () => {

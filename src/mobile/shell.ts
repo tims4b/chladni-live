@@ -31,6 +31,11 @@ export function createShell(q: URLSearchParams): Shell {
   root.classList.toggle('mobile', mobile);
   if (q.get('ui') === '0') root.classList.add('mobile-bare');
 
+  // Drehhinweis: sichtbar nur im Querformat (CSS), liegt ueber allem
+  const rotate = el('div', 'm-rotate', TEXTS.hints.rotate);
+  rotate.setAttribute('role', 'alert');
+  document.body.append(rotate);
+
   const loading = el('button', 'm-loading m-box', TEXTS.hints.loading);
   loading.type = 'button';
   loading.disabled = true;

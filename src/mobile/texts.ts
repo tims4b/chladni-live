@@ -134,6 +134,8 @@ export const TEXTS = {
     ringBack: "tap the edge to bring the ring back",
     // in der Bildmitte, bis das erste Bild da ist
     loading: "loading the plate",
+    // ueber der ganzen App, wenn das Handy quer gehalten wird
+    rotate: "hold your phone upright. you can lock the rotation in your settings so it stays that way.",
     // oben, wenn eine Datei nicht abgespielt werden kann
     badFile: "this file can't be played. try an mp3, wav or m4a.",
     // Karte 2 und Blatt "sound", wenn das Mikrofon hier gar nicht geht (eingebauter Browser, http)

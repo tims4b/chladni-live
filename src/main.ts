@@ -16,7 +16,7 @@ import { GroupShares, formatReport } from './audio/diag';
 import { DEFAULT_PARAMS, DebugOverlay, type Params } from './ui/debug';
 import { InputError, openFile, openMic, openSystemAudio, primeMedia, systemAudioSupported, type AudioInput } from './audio/inputs';
 import { DEFAULT_CELL, DEFAULT_CHARSET, View } from './render/view';
-import { DENSITIES, cellSize, micProblem, needsRebuild, type Density } from './mobile/logic';
+import { DENSITIES, cellSize, isSideways, micProblem, needsRebuild, type Density } from './mobile/logic';
 import { createShell } from './mobile/shell';
 import { createMobileUi, type MobileUi } from './mobile/ui';
 import type { AppApi } from './mobile/api';
@@ -492,8 +492,19 @@ async function main() {
   let physDt = 0;
   /** Fenstergroesse, zu der die Platte gewaehlt wurde (Handy: Spielraum fuer die Browserleiste) */
   let plateSize = { w: window.innerWidth, h: window.innerHeight };
+  const sideways = () => isSideways(shell.mobile, window.innerWidth, window.innerHeight);
+  /** Wofuer das stehende Bild eingerichtet ist (Handy). */
+  let laidOut = '';
   const layout = () => {
-    view.resize(window.innerWidth, window.innerHeight, Math.min(window.devicePixelRatio || 1, switches.dpr ?? Infinity));
+    const dpr = Math.min(window.devicePixelRatio || 1, switches.dpr ?? Infinity);
+    if (shell.mobile) {
+      // Quer bleiben Buehne, Raster und Canvas stehen; zurueck im Hochformat wird bei gleicher Groesse nichts neu angelegt
+      if (sideways() && laidOut) return;
+      const key = `${window.innerWidth}x${window.innerHeight}@${dpr} ${cur.name}`;
+      if (key === laidOut) return;
+      laidOut = key;
+    } else laidOut = '';
+    view.resize(window.innerWidth, window.innerHeight, dpr);
     stage = makeStage(window.innerWidth, window.innerHeight, cur.plate);
     view.setStage(stage);
     exciter.pxPerM = stage.scale; // Fangradius in Bildschirmpixeln
@@ -505,6 +516,7 @@ async function main() {
     w.v1 = r.v1 - 0.08 * (r.v1 - r.v0);
   };
   const considerPlate = () => {
+    if (sideways()) return;
     const forced = PLATE_NAMES.indexOf(params.forcePlate as (typeof PLATE_NAMES)[number]);
     const idx = forced >= 0 ? forced : pickPlate(window.innerWidth, window.innerHeight, store.infos, curIdx);
     if (idx === curIdx || idx === pending) return;
@@ -514,6 +526,7 @@ async function main() {
       .then((rt) => {
         if (pending !== idx) return;
         pending = -1;
+        if (sideways()) return; // nach dem Zurueckdrehen waehlt das resize-Ereignis neu
         cur = rt;
         curIdx = idx;
         exciter.setPlate(cur.plate);
@@ -536,6 +549,7 @@ async function main() {
     layout();
     clearTimeout(resizeT);
     resizeT = window.setTimeout(() => {
+      if (sideways()) return;
       const now = { w: window.innerWidth, h: window.innerHeight };
       if (shell.mobile && !needsRebuild(plateSize, now)) return;
       plateSize = now;
@@ -707,12 +721,15 @@ async function main() {
     applyCell();
     if (mobile) {
       exciter.mode = read(KEYS.moves) === 'auto' ? 'auto' : 'touch';
-      const look = q.get('view') ?? read(KEYS.look);
-      if (look) setRender(look === 'draw' ? 'draw' : 'ascii');
+      // Am Handy ist der gezeichnete Look der Standard, Gespeichertes gewinnt
+      setRender((q.get('view') ?? read(KEYS.look) ?? 'draw') === 'ascii' ? 'ascii' : 'draw');
       const ch = q.get('character') ?? read(KEYS.character);
       if (ch !== null) setChar(Number(ch));
       if (q0 && (EXCITER_MODES as readonly string[]).includes(q0)) setMode(q0 as ExciterMode);
-    } else if (exciter.mode === 'touch') setMode(defaultExciterMode(window.matchMedia('(hover: hover) and (pointer: fine)').matches));
+    } else {
+      setRender(q.get('view') === 'draw' ? 'draw' : 'ascii');
+      if (exciter.mode === 'touch') setMode(defaultExciterMode(window.matchMedia('(hover: hover) and (pointer: fine)').matches));
+    }
     plateSize = { w: window.innerWidth, h: window.innerHeight };
     shell.themeColor();
   };
@@ -838,7 +855,9 @@ async function main() {
     if (switches.modes !== null) cur.engine.maxModes = switches.modes;
     cur.engine.reduced = useReducedField(shell.mobile, debugOn, fastParam) ? reducedFor(cur.plate) : null;
     // mit ?physhz= laeuft die Feldberechnung seltener und bekommt die ganze Zeit seit dem letzten Lauf
-    const physics = !physLimiter || physLimiter.ready(now);
+    // quer und ohne Aufnahme ist nichts zu sehen: weder rechnen noch zeichnen, der Ton laeuft weiter
+    const paused = sideways() && !rec && !firstFrame;
+    const physics = !paused && (!physLimiter || physLimiter.ready(now));
     if (physLimiter) physDt = Math.min(0.25, physDt + dt);
     const step = physLimiter ? physDt : dt;
     if (physics) physDt = 0;
@@ -930,7 +949,7 @@ async function main() {
     clock?.lap('drive');
     const computed = performance.now();
     // hinter den deckenden Startkarten ist nichts zu sehen (mit Messanzeige wird trotzdem gezeichnet); ?fps= laesst Bilder aus
-    const drawn = firstFrame || ((meter !== null || !(shell.mobile && ui?.covering())) && (!limiter || limiter.ready(now)));
+    const drawn = firstFrame || (!paused && (meter !== null || !(shell.mobile && ui?.covering() && !rec)) && (!limiter || limiter.ready(now)));
     if (drawn) view.draw(cur.field, cur.plate.nx, cur.plate.ny);
     const painted = performance.now();
     if (meter) {

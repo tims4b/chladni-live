@@ -109,17 +109,25 @@ html.mobile #panel, html.mobile #about, html.mobile #hint, html.mobile #fs { dis
 .m-range::-moz-range-track { height: 4px; background: var(--fg); }
 .m-range::-moz-range-thumb { width: 24px; height: 24px; border-radius: 0; background: var(--bg); border: 2px solid var(--fg); }
 
-/* Querformat: Seitenflaeche gegenueber vom Ring */
+/* Anregungsstelle als eigenes Element (waehrend einer Aufnahme) */
+.m-spot { position: fixed; left: 0; top: 0; width: 22px; height: 22px; z-index: 1; pointer-events: none; }
+
+/* Drehhinweis: Handys nur im Hochformat */
+.m-rotate { display: none; position: fixed; inset: 0; z-index: 100; box-sizing: border-box; place-content: center; text-align: center; background: var(--bg); color: var(--fg); font-size: 16px; line-height: 1.5; touch-action: none;
+  padding: env(safe-area-inset-top) calc(24px + env(safe-area-inset-right)) env(safe-area-inset-bottom) calc(24px + env(safe-area-inset-left)); }
+@media (orientation: landscape) { .m-rotate { display: grid; } }
+
+/* Querformat: Seitenflaeche gegenueber vom Ring. Zurzeit unerreichbar (die Klasse mobile-landscape setzt niemand). */
 @media (orientation: landscape) {
-  .m-sheet.win { top: 0; bottom: 0; width: 340px; max-width: 100%; max-height: none; border-width: 0; animation: none; box-sizing: content-box; }
-  .m-sheet.win[data-side="right"] { right: auto; padding-right: 0; border-right-width: 1px; }
-  .m-sheet.win[data-side="left"] { left: auto; padding-left: 0; border-left-width: 1px; }
+  html.mobile-landscape .m-sheet.win { top: 0; bottom: 0; width: 340px; max-width: 100%; max-height: none; border-width: 0; animation: none; box-sizing: content-box; }
+  html.mobile-landscape .m-sheet.win[data-side="right"] { right: auto; padding-right: 0; border-right-width: 1px; }
+  html.mobile-landscape .m-sheet.win[data-side="left"] { left: auto; padding-left: 0; border-left-width: 1px; }
 }
 
 /* Flache Fenster: breitere, dichtere Karten, damit nichts gescrollt werden muss */
 @media (orientation: landscape) {
-  .m-card.win { max-width: 480px; }
-  .m-card .inner { padding: 10px 14px; gap: 8px; }
+  html.mobile-landscape .m-card.win { max-width: 480px; }
+  html.mobile-landscape .m-card .inner { padding: 10px 14px; gap: 8px; }
 }
 @media (max-height: 400px) {
   .m-intro { padding-top: 4px; padding-bottom: 4px; }

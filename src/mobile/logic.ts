@@ -7,6 +7,11 @@ export function isMobile(coarsePointer: boolean, width: number, height: number):
   return coarsePointer && Math.min(width, height) < MOBILE_MAX_SIDE;
 }
 
+/** Handys nur im Hochformat: quer liegt der Drehhinweis ueber allem und das Bild bleibt stehen. */
+export function isSideways(mobile: boolean, width: number, height: number): boolean {
+  return mobile && width > height;
+}
+
 export type Density = 'big' | 'medium' | 'small';
 export const DENSITIES: readonly Density[] = ['big', 'medium', 'small'];
 /** Zeilenhoehe in CSS-Pixeln je Dichte auf dem Handy. */
