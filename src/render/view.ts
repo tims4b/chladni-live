@@ -1,7 +1,7 @@
 import { plateToWindow, windowToGrid, type Stage } from '../layout/stage';
 import { brightness, maxAbs, sampleGrid } from './brightness';
 import { FontEntry, ensureFont } from './fonts';
-import { LINE_HEIGHT, buildLut, measureFont, measureRamp, uniqueChars, withSpaceFirst, type FontMetrics } from './ramp';
+import { LINE_HEIGHT, asciiGrid, buildLut, measureFont, measureRamp, uniqueChars, withSpaceFirst, type FontMetrics } from './ramp';
 
 export type ViewMode = 'ascii' | 'draw';
 
@@ -154,11 +154,7 @@ export class View {
     g.fillRect(0, 0, this.w, this.h);
     if (!this.font) return;
     const m = this.metrics;
-    const rows = Math.max(1, Math.round(this.h / this.cell));
-    const cellH = this.h / rows;
-    const fontSize = cellH / m.lineHeight;
-    const cellW = m.advance * fontSize;
-    const cols = Math.max(1, Math.ceil(this.w / cellW));
+    const { rows, cellH, fontSize, cellW, cols } = asciiGrid(this.w, this.h, this.cell, m);
     const x0 = (this.w - cols * cellW) / 2;
     this.cols = cols;
     this.rows = rows;

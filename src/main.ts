@@ -15,10 +15,16 @@ import { GroupShares, formatReport } from './audio/diag';
 import { DEFAULT_PARAMS, DebugOverlay, type Params } from './ui/debug';
 import { InputError, openFile, openMic, openSystemAudio, systemAudioSupported, type AudioInput } from './audio/inputs';
 import { DEFAULT_CELL, DEFAULT_CHARSET, View } from './render/view';
+import { DENSITIES, cellSize, needsRebuild, type Density } from './mobile/logic';
+import { createShell } from './mobile/shell';
 import { applyUiFont, fontList, loadCustomFont, registerBundledFonts, type FontEntry } from './render/fonts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+const MOVES_KEY = 'chladni.m.moves';
+const CHAR_KEY = 'chladni.m.character';
+const LOOK_KEY = 'chladni.m.look';
+const SIZE_KEY = 'chladni.m.size';
 const HINT_KEY = 'chladni.panelSeen';
 const ABOUT_KEY = 'chladni.aboutClosed';
 const THEME_KEY = 'chladni.theme';
@@ -30,6 +36,11 @@ const store0 = (fn: () => void) => {
   } catch {
     /* localStorage nicht verfuegbar */
   }
+};
+const read = (key: string): string | null => {
+  let v: string | null = null;
+  store0(() => (v = localStorage.getItem(key)));
+  return v;
 };
 
 /** Panel, Vollbild-Icon, Mauszeiger, Hinweise: Zustand in ui/chrome.ts, hier nur DOM und Ereignisse. */
@@ -196,6 +207,7 @@ async function main() {
   const q = new URLSearchParams(location.search);
   // Developer tools (overlay with key d, __bench, ?f, ?marker, ?input=mic) exist only with ?debug=1
   const debugOn = q.get('debug') === '1';
+  const shell = createShell(q);
   const { pointerStatus, inputStarted, showNote } = setupChrome(q);
   registerBundledFonts();
   const view = new View($<HTMLCanvasElement>('plate'));
@@ -434,6 +446,8 @@ async function main() {
   // Layout: Canvas fuellt das Fenster; Platte nach Seitenverhaeltnis, nachgeladen bei Bedarf
   let pending = -1;
   let stage: Stage;
+  /** Fenstergroesse, zu der die Platte gewaehlt wurde (Handy: Spielraum fuer die Browserleiste) */
+  let plateSize = { w: window.innerWidth, h: window.innerHeight };
   const layout = () => {
     view.resize(window.innerWidth, window.innerHeight);
     stage = makeStage(window.innerWidth, window.innerHeight, cur.plate);
@@ -476,7 +490,12 @@ async function main() {
   window.addEventListener('resize', () => {
     layout();
     clearTimeout(resizeT);
-    resizeT = window.setTimeout(considerPlate, 100);
+    resizeT = window.setTimeout(() => {
+      const now = { w: window.innerWidth, h: window.innerHeight };
+      if (shell.mobile && !needsRebuild(plateSize, now)) return;
+      plateSize = now;
+      considerPlate();
+    }, 100);
   });
 
   // Anregungspunkt: auto-Punkt des Shapers, Zeiger (Maus/Touch) ueber die Stage-Abbildung
@@ -511,7 +530,7 @@ async function main() {
   excSel.replaceChildren(...EXCITER_MODES.map((m) => new Option(m, m)));
   // eine Zeile unter dem Schalter, passend zum Modus; auf Touch "tap" statt "click"
   const touch = window.matchMedia('(hover: none)').matches;
-  const MODE_HELP: Record<ExciterMode, string> = {
+  const MODE_HELP: Record<Exclude<ExciterMode, 'touch'>, string> = {
     auto: 'the exciter jumps with the beat',
     hand: 'the exciter follows your cursor',
     fixed: `${touch ? 'tap' : 'click'} to place the exciter, double ${touch ? 'tap' : 'click'} to reset`,
@@ -524,7 +543,7 @@ async function main() {
     const pinned = exciter.pinned;
     shownPinned = pinned;
     handOption().textContent = pinned ? 'hand (pinned)' : 'hand';
-    $('excHelp').textContent = pinned ? pinHelp : MODE_HELP[exciter.mode];
+    $('excHelp').textContent = pinned || exciter.mode === 'touch' ? pinHelp : MODE_HELP[exciter.mode];
   };
   const setMode = (m: ExciterMode) => {
     exciter.mode = m;
@@ -565,8 +584,10 @@ async function main() {
     }
   });
 
-  // Zellgroesse (Debug: ?size=)
-  view.cell = Math.min(40, Math.max(6, Number(q.get('size')) || DEFAULT_CELL));
+  // Zellgroesse (Debug: ?size=), auf dem Handy nach der gewaehlten Dichte
+  let density: Density = DENSITIES.find((d) => d === read(SIZE_KEY)) ?? 'medium';
+  const applyCell = () => (view.cell = cellSize(shell.mobile, density, q.get('size'), DEFAULT_CELL));
+  applyCell();
 
   // Tooltip: title am Label; auf Touch zeigt ein Tipp auf das Label denselben Text kurz an
   const rowChar = $('rowChar');
@@ -594,6 +615,7 @@ async function main() {
   const setTheme = (t: string, save = false) => {
     document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
     themeSel.value = t === 'light' ? 'light' : 'dark';
+    shell.themeColor();
     if (save) store0(() => localStorage.setItem(THEME_KEY, themeSel.value));
   };
   let savedTheme = 'dark';
@@ -627,6 +649,24 @@ async function main() {
       msg.textContent = `could not record, ${(e as Error).message.toLowerCase()}`;
     }
   });
+
+  // Handy: eigene Einstellungen. Am Desktop gelten wieder die dortigen Werte.
+  const applyDevice = (mobile: boolean) => {
+    applyCell();
+    if (mobile) {
+      exciter.mode = read(MOVES_KEY) === 'auto' ? 'auto' : 'touch';
+      const look = q.get('view') ?? read(LOOK_KEY);
+      if (look) setRender(look === 'draw' ? 'draw' : 'ascii');
+      const ch = q.get('character') ?? read(CHAR_KEY);
+      if (ch !== null) setChar(Number(ch));
+      if (q0 && (EXCITER_MODES as readonly string[]).includes(q0)) setMode(q0 as ExciterMode);
+    } else if (exciter.mode === 'touch') setMode(defaultExciterMode(window.matchMedia('(hover: hover) and (pointer: fine)').matches));
+    plateSize = { w: window.innerWidth, h: window.innerHeight };
+    shell.themeColor();
+  };
+  if (shell.mobile) applyDevice(true);
+  shell.onChange(applyDevice);
+  let firstFrame = true;
 
   // Frame-Zeit (Arbeit pro Frame und Abstand der Frames), Mittel und p95 ueber die letzten 300 Frames
   const work: number[] = [];
@@ -738,6 +778,10 @@ async function main() {
     view.guides = gd.points;
     view.guideAlpha = gd.alpha;
     view.draw(cur.field, cur.plate.nx, cur.plate.ny);
+    if (firstFrame) {
+      firstFrame = false;
+      shell.loaded();
+    }
     work.push(performance.now() - now0);
     if (fontFrames && fontFrames.length < 120) fontFrames.push(work[work.length - 1]);
     gaps.push(dt * 1000);

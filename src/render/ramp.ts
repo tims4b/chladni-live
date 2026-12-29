@@ -15,6 +15,15 @@ export interface FontMetrics {
 
 export const LINE_HEIGHT = 1.15;
 
+/** ASCII-Raster zu einer Flaeche: ganze Zeilen nahe der Zellhoehe, so viele Spalten, dass die Breite gefuellt ist. */
+export function asciiGrid(w: number, h: number, cell: number, m: FontMetrics) {
+  const rows = Math.max(1, Math.round(h / cell));
+  const cellH = h / rows;
+  const fontSize = cellH / m.lineHeight;
+  const cellW = m.advance * fontSize;
+  return { rows, cellH, fontSize, cellW, cols: Math.max(1, Math.ceil(w / cellW)) };
+}
+
 export function measureFont(family: string): FontMetrics {
   const c = document.createElement('canvas').getContext('2d')!;
   c.font = `100px ${family}`;

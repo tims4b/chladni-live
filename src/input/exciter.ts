@@ -5,7 +5,8 @@ import { windowToPlate, type Stage } from '../layout/stage';
 import type { Plate, Point } from '../physics/plate';
 import { GLIDE_S, PointGlide } from './glide';
 
-export type ExciterMode = 'auto' | 'hand' | 'fixed';
+/** touch: nur fuers Handy. Der Punkt folgt dem Finger ohne Einrasten und bleibt beim Loslassen stehen. */
+export type ExciterMode = 'auto' | 'hand' | 'fixed' | 'touch';
 export const EXCITER_MODES: readonly ExciterMode[] = ['auto', 'hand', 'fixed'];
 
 /** Der Marker blendet so lange nach der letzten Interaktion aus. */
@@ -163,6 +164,7 @@ export class Exciter {
 
   /** Zeiger gedrueckt oder gezogen (Touch, Maus mit Taste). */
   press(id: number, p: Point, t: number): void {
+    if (this.mode === 'touch') return this.drag(id, p, t);
     const first = this.down.size === 0;
     const isNew = !this.down.has(id);
     if (first) {
@@ -193,6 +195,20 @@ export class Exciter {
     // fixed: ein einziger Antrieb; neu aufgesetzte oder bewegte Finger legen ihn um
     if (this.mode === 'fixed' && this.placing && (isNew || this.down.size === 1)) this.place(p, t);
     else if (this.mode === 'hand' && this.placing && (isNew || this.down.size === 1)) this.track(p, t);
+    this.touch(t);
+  }
+
+  /** touch: jeder Druck gleitet zum Finger und folgt ihm dann. */
+  private drag(id: number, p: Point, t: number): void {
+    if (this.down.size === 0) {
+      this.gesture++;
+      this.pressStart = t;
+      this.placing = false;
+      this.pin = null;
+    }
+    this.down.set(id, p);
+    this.drop = [p[0] / this.size.Lx, p[1] / this.size.Ly];
+    this.dropKey = `touch ${this.gesture}`;
     this.touch(t);
   }
 
@@ -358,7 +374,7 @@ export class Exciter {
   private touch(t: number): void {
     this.held = [...this.down.values()];
     // fixed: zeigt, wo er (eingerastet) sitzt; hand: am Zeiger, eingerastet am Rasterpunkt
-    this.markerPts = this.mode === 'fixed' ? [this.fixedPoint()] : this.mode === 'hand' && this.snap ? [this.nodeAt(this.snap.i, this.snap.j).point] : this.held;
+    this.markerPts = this.mode === 'fixed' || this.mode === 'touch' ? [this.fixedPoint()] : this.mode === 'hand' && this.snap ? [this.nodeAt(this.snap.i, this.snap.j).point] : this.held;
     this.lastInteract = t;
   }
 
@@ -378,6 +394,7 @@ export class Exciter {
       const node = this.pressed ? this.snap : this.pin;
       if (node) return this.glide.step(t, this.snapKey, [this.nodeAt(node.i, node.j).point]);
     }
+    if (this.mode === 'touch' && !this.broadband) return this.glide.step(t, this.dropKey, [rest]);
     if (this.mode !== 'fixed' && (this.pressed || t < this.lingerUntil)) {
       const ids = [...this.down.keys()].join(',');
       const target = this.pressed ? [...this.down.values()] : this.held;

@@ -1,0 +1,19 @@
+/* Handy-Oberflaeche. Gleiche Farben, Rahmen und Schrift wie die Fenster am Desktop (style.css).
+   Alles gilt nur mit der Klasse "mobile" am Wurzelelement. */
+
+.m-box { position: fixed; z-index: 20; background: var(--bg); color: var(--fg); border: 1px solid var(--fg); padding: 6px 8px; }
+html:not(.mobile) [class^="m-"], html.mobile-bare [class^="m-"] { display: none !important; }
+
+html.mobile, html.mobile body {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  height: 100dvh;
+}
+/* Am Handy gibt es statt Panel, Startbox und Vollbild-Symbol nur den Ring */
+html.mobile #panel, html.mobile #about, html.mobile #hint, html.mobile #fs { display: none !important; }
+
+.m-loading { left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; font-size: 14px; }
