@@ -141,6 +141,16 @@ safari draws the characters on the canvas softer than chrome, on the same screen
 - **experiments, not defaults**: `?physhz=N` computes the field at most N times per second with the elapsed time, drawing continues. `?modes=N` sums only the first N modes. both change what is seen.
 - **left alone**: unrolling the phase loop would gain about 2 percent without the compiler and nothing with it.
 
+## a sparser field on phones
+
+- **why**: without the javascript compiler two phones reached 15 to 20 frames per second, almost all of it spent computing the field. desktop computes it as before, bit for bit.
+- **phase from a table**: the global phase needs only the sums of w squared and of |w| squared over the grid. both follow exactly from the mode weights and a 40 x 40 table of mode products, built once per plate, 16 entries per frame so that no frame stalls. until it is complete the full way runs.
+- **one real field**: with the phase known first, only the rotated real part is summed.
+- **every second point**: the sum runs on every second point in both directions, a quarter of the grid. the points between are filled by cubic interpolation. bilinear filling would blur the lines.
+- **tolerances**: a test runs tone, sweep, noise and a music stand-in on all three plates through both ways. it requires fewer than 0.5 percent different characters and at most 2 of 255 pixel difference. measured: 0.07 percent and 1. the field maximum differs by 0.013 percent at most.
+- **switch**: with `?debug=1`, `?fast=0` forces the full way on a phone and `?fast=1` the sparse one on a desktop. without debug neither has an effect.
+- **not done, skipping weak modes**: the damping spreads every tone over almost all modes. with a bound that keeps the change within 2 of 255, 39 to 40 of 40 modes stay active. even a bound of 1/256 of the field maximum keeps 35 to 39 and changes up to 6 levels.
+
 ## tried and dropped
 
 - **150 modes per plate** (exported and measured): eigenvalues are converged (6 mm against 3 mm within 0.03 % up to mode 150), shapes and fixtures matched, and the frame time stayed fine (5 to 9 ms with the page). it did not improve the product: texture became almost only white with hardly any motion, because 150 modes spread the energy so evenly that no figure stands out. cost was 15 MB of data and about 4 times the superposition time. back to 40.
