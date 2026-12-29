@@ -105,7 +105,7 @@ safari draws the characters on the canvas softer than chrome, on the same screen
 
 - **detection**: the phone layout applies when the pointer is coarse and the shorter window side is under 600 css pixels. it follows changes such as turning the device. a narrow desktop window keeps the desktop layout.
 - **tablets keep the desktop layout**: there is room for the panel and the about box without covering the figure. they only get larger targets (at least 44 points high) on coarse pointers.
-- **a ring with a fan**: nothing but the ring lies over the figure. it can be moved to either lower corner or docked at the edge. a panel as on the desktop would cover half of a phone.
+- **a ring with a fan**: nothing but the ring lies over the figure. it can be moved to any of the four corners or docked at the left or right edge. a panel as on the desktop would cover half of a phone.
 - **three buttons**: sound, tune and more. what is changed often is one tap away, everything rare sits under more. font, charset, own font files and system audio stay on the desktop.
 - **character size**: the line height is 18 css pixels by default on phones (about 38 columns on a 375 pixel wide screen), with 22 and 15 as choices. the desktop value of 14 gave characters about 1.2 mm wide on a phone.
 - **touch mode**: the exciter follows the finger without snapping to grid points and stays where it is let go. snapping is made for a precise pointer and felt sticky under a finger. the desktop modes are unchanged.
@@ -150,6 +150,16 @@ safari draws the characters on the canvas softer than chrome, on the same screen
 - **tolerances**: a test runs tone, sweep, noise and a music stand-in on all three plates through both ways. it requires fewer than 0.5 percent different characters and at most 2 of 255 pixel difference. measured: 0.07 percent and 1. the field maximum differs by 0.013 percent at most.
 - **switch**: with `?debug=1`, `?fast=0` forces the full way on a phone and `?fast=1` the sparse one on a desktop. without debug neither has an effect.
 - **not done, skipping weak modes**: the damping spreads every tone over almost all modes. with a bound that keeps the change within 2 of 255, 39 to 40 of 40 modes stay active. even a bound of 1/256 of the field maximum keeps 35 to 39 and changes up to 6 levels.
+
+## portrait, ring and recording on phones
+
+- **drawn by default**: phones start with the drawn look. a saved choice wins. desktop and tablets start with ascii.
+- **portrait only, with a hint instead of a lock**: safari cannot lock the orientation, so a phone held sideways shows a hint over everything. figure, plate, grid and canvas stay as they are until it is upright again. sound goes on, a running recording too, otherwise drawing pauses. the landscape styles for phones are kept but unreachable.
+- **ring**: four corners, with the safe area insets above and below. docked at an edge the strip fades out after about 3 seconds so the figure gets the whole screen, and an invisible 44 point area in its place brings the ring back. the dock hint leaves after about 4 seconds. during a recording the ring never hides.
+- **recording format**: mp4 with h.264 first, then mp4 as the browser likes it, then webm. phones can save and play mp4. desktop browsers that can do mp4 use it as well.
+- **saving on phones**: the finished file is offered with a button, and the system share sheet opens from that tap. where sharing is not possible the file is downloaded as on desktop. a cancelled share keeps the button.
+- **the spot in the video**: only the canvas is recorded, so menus and hints are never in the file. the marker is painted into the canvas, so for "only the figure" it is shown as its own element above the canvas while recording. "with the spot" keeps it in the canvas for the whole recording.
+- **frame rate and size of recordings**: unchanged, the canvas at its full size with up to 60 frames per second and the sound of the input. in chromium and webkit the display stayed at 60 with a recording running. whether a real phone keeps up is still open.
 
 ## tried and dropped
 
