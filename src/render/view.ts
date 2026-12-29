@@ -1,5 +1,6 @@
 import { plateToWindow, windowToGrid, type Stage } from '../layout/stage';
 import { brightness, maxAbs, sampleGrid } from './brightness';
+import { changedCells } from './dirty';
 import { FontEntry, ensureFont } from './fonts';
 import { LINE_HEIGHT, asciiGrid, buildLut, measureFont, measureRamp, uniqueChars, withSpaceFirst, type FontMetrics } from './ramp';
 
@@ -18,6 +19,17 @@ export class View {
   mode: ViewMode = 'ascii';
   /** Zeilenhoehe einer Zelle in CSS-Pixeln. */
   cell = DEFAULT_CELL;
+  /** Versuche (?debug=1): nur geaenderte Zellen zeichnen bzw. gar keine. */
+  dirty = false;
+  plain = false;
+  /** Zeit fuer die Abbildung des Felds auf Zellen oder Pixel im letzten Bild (ms). */
+  mapMs = 0;
+  /** Zeichen je Zelle: aktuelles und letztes Bild. */
+  private cells: string[] = [];
+  private shown: string[] = [];
+  private changed: number[] = [];
+  /** Wozu das stehende Bild gehoert; '' erzwingt ein ganz neues. */
+  private shownKey = '';
   /** Anzahl Zeichen/Zeilen im letzten ASCII-Frame (Anzeige). */
   cols = 0;
   rows = 0;
@@ -65,6 +77,7 @@ export class View {
     this.img = this.offCtx.createImageData(this.off.width, this.off.height);
     this.uvKey = '';
     this.pixUvKey = '';
+    this.shownKey = ''; // das Canvas ist jetzt leer
   }
 
   setStage(s: Stage): void {
@@ -106,6 +119,13 @@ export class View {
     const { fg, bg } = this.colors;
     const wmax = maxAbs(field);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.mapMs = 0;
+    if (this.plain) {
+      this.ctx.fillStyle = `rgb(${bg})`;
+      this.ctx.fillRect(0, 0, this.w, this.h);
+      return;
+    }
+    if (this.mode !== 'ascii') this.shownKey = '';
     if (this.mode === 'ascii') this.drawAscii(field, nx, ny, wmax, fg, bg);
     else this.drawPixels(field, nx, ny, wmax, fg, bg);
     if (this.guides.length && this.guideAlpha > 0.01) {
@@ -159,9 +179,12 @@ export class View {
   ): void {
     const g = this.ctx;
     const st = this.stage!;
-    g.fillStyle = `rgb(${bg})`;
-    g.fillRect(0, 0, this.w, this.h);
-    if (!this.font) return;
+    if (!this.font) {
+      g.fillStyle = `rgb(${bg})`;
+      g.fillRect(0, 0, this.w, this.h);
+      return;
+    }
+    const started = performance.now();
     const m = this.metrics;
     const { rows, cellH, fontSize, cellW, cols } = asciiGrid(this.w, this.h, this.cell, m);
     const x0 = (this.w - cols * cellW) / 2;
@@ -181,21 +204,63 @@ export class View {
       }
       this.uvKey = key;
     }
+    const last = this.lut.length - 1;
+    const uv = this.uv;
+    const count = rows * cols;
+    const cells = this.cells;
+    cells.length = count;
+    for (let i = 0; i < count; i++) {
+      cells[i] = this.lut[Math.round(brightness(sampleGrid(f, nx, ny, uv[2 * i], uv[2 * i + 1]), wmax) * last)];
+    }
+    this.mapMs = performance.now() - started;
+
     g.font = `${fontSize}px ${this.font.family}`;
     g.textBaseline = 'middle';
     g.textAlign = 'left';
-    g.fillStyle = `rgb(${fg})`;
     g.fontKerning = 'none';
     g.textRendering = 'optimizeSpeed'; // keine Ligaturen
-    const last = this.lut.length - 1;
-    const uv = this.uv;
-    let k = 0;
-    for (let r = 0; r < rows; r++) {
+    // Marker und Kreuze liegen ueber den Zeichen: dann (und im Bild danach) alles neu
+    const overlay = (this.markers.length > 0 && this.markerAlpha > 0.01) || (this.guides.length > 0 && this.guideAlpha > 0.01);
+    const shownKey = this.dirty && !overlay ? `${key}:${this.font.family}:${this.lastRamp}:${fg}:${bg}:${this.dpr}` : '';
+    if (shownKey !== '' && shownKey === this.shownKey) {
+      this.drawChanged(cells, cols, x0, cellW, cellH, fg, bg);
+      return;
+    }
+    this.shownKey = shownKey;
+    if (this.dirty) this.shown = cells.slice();
+    g.fillStyle = `rgb(${bg})`;
+    g.fillRect(0, 0, this.w, this.h);
+    g.fillStyle = `rgb(${fg})`;
+    for (let r = 0, i = 0; r < rows; r++) {
       let line = '';
-      for (let c = 0; c < cols; c++, k += 2) {
-        line += this.lut[Math.round(brightness(sampleGrid(f, nx, ny, uv[k], uv[k + 1]), wmax) * last)];
-      }
+      for (let c = 0; c < cols; c++, i++) line += cells[i];
       g.fillText(line, x0, (r + 0.5) * cellH);
+    }
+  }
+
+  /** Nur die Zellen mit neuem Zeichen: erst auf ganzen Geraetepixeln loeschen, dann zeichnen. */
+  private drawChanged(
+    cells: string[],
+    cols: number,
+    x0: number,
+    cellW: number,
+    cellH: number,
+    fg: [number, number, number],
+    bg: [number, number, number],
+  ): void {
+    const g = this.ctx;
+    const changed = changedCells(this.shown, cells, this.changed);
+    const snap = (v: number) => Math.round(v * this.dpr) / this.dpr;
+    g.fillStyle = `rgb(${bg})`;
+    for (const i of changed) {
+      const x = snap(x0 + (i % cols) * cellW);
+      const y = snap(Math.floor(i / cols) * cellH);
+      g.fillRect(x, y, snap(x0 + ((i % cols) + 1) * cellW) - x, snap((Math.floor(i / cols) + 1) * cellH) - y);
+    }
+    g.fillStyle = `rgb(${fg})`;
+    for (const i of changed) {
+      this.shown[i] = cells[i];
+      if (cells[i] !== ' ') g.fillText(cells[i], x0 + (i % cols) * cellW, (Math.floor(i / cols) + 0.5) * cellH);
     }
   }
 
@@ -227,6 +292,7 @@ export class View {
       }
       this.pixUvKey = key;
     }
+    const started = performance.now();
     const uv = this.pixUv;
     let k = 0;
     for (let y = 0, j = 0; y < H; y++) {
@@ -238,6 +304,7 @@ export class View {
         d[k++] = 255;
       }
     }
+    this.mapMs = performance.now() - started;
     this.offCtx.putImageData(this.img, 0, 0);
     this.ctx.imageSmoothingEnabled = true;
     this.ctx.imageSmoothingQuality = 'high';

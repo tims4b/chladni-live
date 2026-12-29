@@ -23,6 +23,8 @@ import type { AppApi } from './mobile/api';
 import { KEYS, read, write } from './mobile/storage';
 import { TOUCH_ACCEPT } from './audio/files';
 import { micText } from './mobile/micText';
+import { FrameLimiter, FrameStats, parseSwitches } from './debug/meter';
+import { createHud } from './debug/hud';
 import { TEXTS } from './mobile/texts';
 import { applyUiFont, fontList, loadCustomFont, registerBundledFonts, type FontEntry } from './render/fonts';
 
@@ -364,7 +366,8 @@ async function main() {
     applyParams();
   }, debugOn);
   applyParams();
-  if (debugOn) overlay.root.hidden = false;
+  // auf Touch-Geraeten verdeckt das grosse Overlay das Bild; dort erscheint die kleine Messanzeige
+  if (debugOn && !window.matchMedia('(pointer: coarse)').matches) overlay.root.hidden = false;
   let shares: GroupShares | null = null;
 
   // Audio
@@ -476,10 +479,15 @@ async function main() {
   // Layout: Canvas fuellt das Fenster; Platte nach Seitenverhaeltnis, nachgeladen bei Bedarf
   let pending = -1;
   let stage: Stage;
+  // Versuche und Messanzeige, nur mit ?debug=1
+  const switches = parseSwitches(q, debugOn);
+  view.dirty = switches.dirty;
+  view.plain = switches.plain;
+  const limiter = switches.fps !== null ? new FrameLimiter(switches.fps) : null;
   /** Fenstergroesse, zu der die Platte gewaehlt wurde (Handy: Spielraum fuer die Browserleiste) */
   let plateSize = { w: window.innerWidth, h: window.innerHeight };
   const layout = () => {
-    view.resize(window.innerWidth, window.innerHeight);
+    view.resize(window.innerWidth, window.innerHeight, Math.min(window.devicePixelRatio || 1, switches.dpr ?? Infinity));
     stage = makeStage(window.innerWidth, window.innerHeight, cur.plate);
     view.setStage(stage);
     exciter.pxPerM = stage.scale; // Fangradius in Bildschirmpixeln
@@ -788,6 +796,7 @@ async function main() {
     }
   });
   let firstFrame = true;
+  const meter = debugOn && coarse.matches ? { stats: new FrameStats(), show: createHud(switches), shownAt: 0, compute: 0, other: 0 } : null;
 
   // Frame-Zeit (Arbeit pro Frame und Abstand der Frames), Mittel und p95 ueber die letzten 300 Frames
   const work: number[] = [];
@@ -898,8 +907,20 @@ async function main() {
     const gd = exciter.guides(now / 1000);
     view.guides = gd.points;
     view.guideAlpha = gd.alpha;
-    // hinter den deckenden Startkarten ist nichts zu sehen
-    if (firstFrame || !(shell.mobile && ui?.covering())) view.draw(cur.field, cur.plate.nx, cur.plate.ny);
+    const computed = performance.now();
+    // hinter den deckenden Startkarten ist nichts zu sehen; ?fps= laesst Bilder aus
+    const drawn = firstFrame || (!(shell.mobile && ui?.covering()) && (!limiter || limiter.ready(now)));
+    if (drawn) view.draw(cur.field, cur.plate.nx, cur.plate.ny);
+    const painted = performance.now();
+    if (meter) {
+      // ausgelassene Bilder zaehlen ihre Rechenzeit zum naechsten gezeichneten
+      meter.compute += computed - now0 + (drawn ? view.mapMs : 0);
+      meter.other += performance.now() - painted;
+      if (drawn) {
+        meter.stats.push({ t: now, compute: meter.compute, draw: painted - computed - view.mapMs, other: meter.other });
+        meter.compute = meter.other = 0;
+      }
+    }
     if (firstFrame) {
       firstFrame = false;
       shell.loaded();
@@ -909,6 +930,15 @@ async function main() {
     gaps.push(dt * 1000);
     if (work.length > 300) work.shift();
     if (gaps.length > 300) gaps.shift();
+    if (meter) {
+      if (now - meter.shownAt > 500) {
+        meter.shownAt = now;
+        const s = meter.stats.summary();
+        const c = view.canvas;
+        if (s) meter.show(s, { cssW: c.style.width, cssH: c.style.height, width: c.width, height: c.height, dpr: c.width / parseInt(c.style.width), cols: view.cols, rows: view.rows, mode: view.mode, plate: cur.name });
+      }
+      meter.other += performance.now() - painted;
+    }
     if (overlay.visible && now - lastFrameText > 500) {
       lastFrameText = now;
       overlay.set('frame', frameText());

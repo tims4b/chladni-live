@@ -78,3 +78,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; user-select: none 
   #panel { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   #about { bottom: calc(52px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 66px - env(safe-area-inset-bottom)); }
 }
+
+/* Messanzeige (?debug=1 auf Touch-Geraeten) */
+.meter { position: fixed; top: calc(4px + env(safe-area-inset-top)); left: calc(4px + env(safe-area-inset-left)); z-index: 60; pointer-events: none; white-space: pre; padding: 4px 6px; font: 13px/1.3 ui-monospace, Menlo, monospace; background: var(--bg); color: var(--fg); border: 1px solid var(--fg); }
+.meter:empty { display: none; }
