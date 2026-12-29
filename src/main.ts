@@ -25,6 +25,7 @@ import { TOUCH_ACCEPT } from './audio/files';
 import { micText } from './mobile/micText';
 import { FrameLimiter, FrameStats, parseSwitches } from './debug/meter';
 import { createHud } from './debug/hud';
+import { reducedFor, useReducedField } from './mobile/field';
 import { StageClock } from './debug/stages';
 import { TEXTS } from './mobile/texts';
 import { applyUiFont, fontList, loadCustomFont, registerBundledFonts, type FontEntry } from './render/fonts';
@@ -482,6 +483,7 @@ async function main() {
   let stage: Stage;
   // Versuche und Messanzeige, nur mit ?debug=1
   const switches = parseSwitches(q, debugOn);
+  const fastParam = q.get('fast');
   view.dirty = switches.dirty;
   view.plain = switches.plain;
   const limiter = switches.fps !== null ? new FrameLimiter(switches.fps) : null;
@@ -834,6 +836,7 @@ async function main() {
     clock?.lap('audio');
     cur.engine.clock = clock;
     if (switches.modes !== null) cur.engine.maxModes = switches.modes;
+    cur.engine.reduced = useReducedField(shell.mobile, debugOn, fastParam) ? reducedFor(cur.plate) : null;
     // mit ?physhz= laeuft die Feldberechnung seltener und bekommt die ganze Zeit seit dem letzten Lauf
     const physics = !physLimiter || physLimiter.ready(now);
     if (physLimiter) physDt = Math.min(0.25, physDt + dt);

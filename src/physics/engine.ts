@@ -2,6 +2,7 @@
 // -> Superposition -> globale Phase (PhaseTracker). Der Idle-Sweep ist ein einzelnes Band.
 
 import type { StageClock } from '../debug/stages';
+import type { ReducedField } from '../mobile/field';
 import { PhaseTracker } from './phase';
 import type { Plate } from './plate';
 
@@ -132,6 +133,9 @@ export class FieldEngine {
   /** Versuch (?debug=1): nur die ersten Moden summieren. */
   maxModes = Infinity;
 
+  /** Sparsame Feldberechnung, nur im Handy-Layout gesetzt. */
+  reduced: ReducedField | null = null;
+
   /** Slew-Limit: Zustand der normierten q-Form und Statistik (Diagnose). */
   private readonly sRe: Float64Array;
   private readonly sIm: Float64Array;
@@ -229,6 +233,10 @@ export class FieldEngine {
     }
     if (Number.isFinite(slew)) this.limit(slew, fade, dt, qTau);
     this.clock?.lap('weights');
+    if (this.reduced?.update(this.qRe, this.qIm, this.phase, out, dt, this.maxModes, this.clock)) {
+      if (this.clock) this.clock.runs++;
+      return;
+    }
     this.plate.superpose(this.qRe, this.qIm, this.re, this.im, this.maxModes);
     this.clock?.lap('sum');
     this.phase.apply(this.re, this.im, out, dt);

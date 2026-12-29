@@ -89,6 +89,40 @@ export class PhaseTracker {
     return 0.5 * Math.atan2(this.uy, this.ux);
   }
 
+  /**
+   * Wie apply, aber aus fertigen Summen (sr + i si = Summe w^2, e = Summe |w|^2) und ohne Feld.
+   * null: Start mit unbestimmter Hauptachse, dafuer braucht es apply.
+   */
+  applySums(sr: number, si: number, e: number, dt: number): number | null {
+    const mag = Math.hypot(sr, si);
+    const ratio = e > 0 ? mag / e : 0;
+    const circular = ratio < this.threshold;
+    if (!this.inited && circular) return null;
+    const st = this.st;
+    st.frames++;
+    if (ratio < st.minRatio) st.minRatio = ratio;
+    if (circular) {
+      st.circular++;
+      this.run++;
+      if (this.run > st.longestHold) st.longestHold = this.run;
+    } else this.run = 0;
+    if (!this.inited) {
+      this.ux = sr / mag;
+      this.uy = si / mag;
+      this.inited = true;
+    } else if (!circular) {
+      const alpha = 1 - Math.exp(-Math.max(0, dt) / this.tau);
+      const ux = this.ux + alpha * (sr / mag - this.ux);
+      const uy = this.uy + alpha * (si / mag - this.uy);
+      const n = Math.hypot(ux, uy);
+      if (n > 1e-6) {
+        this.ux = ux / n;
+        this.uy = uy / n;
+      }
+    }
+    return this.theta;
+  }
+
   /** Schreibt Re(w exp(-i theta)) nach out, dt in Sekunden. Gibt theta zurueck. */
   apply(re: ArrayLike<number>, im: ArrayLike<number>, out: Float32Array, dt: number): number {
     let sr = 0;
