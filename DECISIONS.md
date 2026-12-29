@@ -97,6 +97,10 @@ update 2026-12-24. the about box now ends with the credit "by @stereotib" as pla
 
 the debug overlay (key d) with its sliders, `window.__bench` and the test entries `?f`, `?marker` and `?input=mic` exist only when the url contains `?debug=1`. without it nothing is built or shown, key d does nothing and no debug objects are put on `window`. with `?debug=1` everything behaves as before. the user functions stay public (h panel, f fullscreen, e exciter mode, r render, m show point, `?ui=0`). presets such as `?view`, `?font`, `?size`, `?character`, `?theme`, `?panel`, `?about` and `?exciter` were left as they are.
 
+## chrome is the recommended browser (2026-12-29)
+
+safari draws the characters on the canvas softer than chrome, on the same screen and in the same window. two things were tested against it, a glyph atlas (every character drawn once and then copied onto whole pixels) and extra sharpening of those characters. in real safari neither made a visible difference, so both were removed again. the about box names chrome as the recommended browser instead.
+
 ## tried and dropped
 
 - **150 modes per plate** (exported and measured): eigenvalues are converged (6 mm against 3 mm within 0.03 % up to mode 150), shapes and fixtures matched, and the frame time stayed fine (5 to 9 ms with the page). it did not improve the product: texture became almost only white with hardly any motion, because 150 modes spread the energy so evenly that no figure stands out. cost was 15 MB of data and about 4 times the superposition time. back to 40.
