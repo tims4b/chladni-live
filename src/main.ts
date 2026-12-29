@@ -17,6 +17,8 @@ import { InputError, openFile, openMic, openSystemAudio, systemAudioSupported, t
 import { DEFAULT_CELL, DEFAULT_CHARSET, View } from './render/view';
 import { DENSITIES, cellSize, needsRebuild, type Density } from './mobile/logic';
 import { createShell } from './mobile/shell';
+import { createMobileUi, type MobileUi } from './mobile/ui';
+import type { AppApi } from './mobile/api';
 import { applyUiFont, fontList, loadCustomFont, registerBundledFonts, type FontEntry } from './render/fonts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -208,6 +210,10 @@ async function main() {
   // Developer tools (overlay with key d, __bench, ?f, ?marker, ?input=mic) exist only with ?debug=1
   const debugOn = q.get('debug') === '1';
   const shell = createShell(q);
+  // Die Handy-Oberflaeche entsteht nur im Handy-Modus; die Karten stehen schon, waehrend die Platte laedt
+  let ui: MobileUi | null = shell.mobile ? createMobileUi(q) : null;
+  const inputListeners: (() => void)[] = [];
+  const inputChanged = () => inputListeners.forEach((fn) => fn());
   const { pointerStatus, inputStarted, showNote } = setupChrome(q);
   registerBundledFonts();
   const view = new View($<HTMLCanvasElement>('plate'));
@@ -393,6 +399,7 @@ async function main() {
     shaper.reset();
     tracker.reset();
     inputEl.textContent = 'no input';
+    inputChanged();
   };
   const startInput = async (label: string, open: (c: AudioContext) => Promise<AudioInput> | AudioInput) => {
     msg.textContent = '';
@@ -414,8 +421,11 @@ async function main() {
       };
       inputEl.textContent = `${label}, ${Object.values(input.info).slice(0, 2).join(', ').toLowerCase()}`;
       inputStarted();
+      inputChanged();
+      return true;
     } catch (e) {
       msg.textContent = e instanceof InputError ? e.message : `could not start ${label} (${(e as Error).message})`;
+      return false;
     }
   };
   $('bSys').addEventListener('click', () => void startInput('system audio', (c) => openSystemAudio(c)));
@@ -425,10 +435,12 @@ async function main() {
     $('bSys').title = 'system audio works in chrome and edge on desktop';
     $('sysNote').hidden = false;
   }
-  $('bMic').addEventListener('click', () => void startInput('microphone', (c) => openMic(c)));
+  const startMic = () => startInput('microphone', (c) => openMic(c));
+  $('bMic').addEventListener('click', () => void startMic());
   $('bStop').addEventListener('click', () => stopInput());
   const audioIn = $<HTMLInputElement>('audioInput');
-  $('bFile').addEventListener('click', () => audioIn.click());
+  const pickFile = () => audioIn.click();
+  $('bFile').addEventListener('click', pickFile);
   audioIn.addEventListener('change', () => {
     const f = audioIn.files?.[0];
     audioIn.value = '';
@@ -664,8 +676,24 @@ async function main() {
     plateSize = { w: window.innerWidth, h: window.innerHeight };
     shell.themeColor();
   };
+  const api: AppApi = {
+    startMic,
+    pickFile() {
+      ensureAudio(); // Audiokontext noch im Tipp anlegen
+      pickFile();
+    },
+    inputKind: () => (input ? (input.kind === 'file' ? 'file' : 'mic') : null),
+    onInput: (fn) => void inputListeners.push(fn),
+  };
   if (shell.mobile) applyDevice(true);
-  shell.onChange(applyDevice);
+  ui?.attach(api);
+  shell.onChange((mobile) => {
+    applyDevice(mobile);
+    if (mobile && !ui) {
+      ui = createMobileUi(q);
+      ui.attach(api);
+    }
+  });
   let firstFrame = true;
 
   // Frame-Zeit (Arbeit pro Frame und Abstand der Frames), Mittel und p95 ueber die letzten 300 Frames

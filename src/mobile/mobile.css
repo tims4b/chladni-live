@@ -17,3 +17,43 @@ html.mobile, html.mobile body {
 html.mobile #panel, html.mobile #about, html.mobile #hint, html.mobile #fs { display: none !important; }
 
 .m-loading { left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; font-size: 14px; }
+
+/* Knoepfe wie im Panel, nur groesser */
+.m-btn, .m-quiet, .m-skip { font: inherit; font-size: 14px; color: inherit; cursor: pointer; border-radius: 0; min-height: 44px; min-width: 44px; }
+.m-btn { border: 1px solid var(--fg); background: var(--bg); padding: 3px 10px; }
+.m-btn:active, .m-btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.m-btn:disabled { opacity: .4; }
+.m-quiet { border: 0; background: none; opacity: .75; text-decoration: underline; justify-self: center; }
+.m-skip { border: 0; background: none; padding: 0 8px; margin-right: -8px; }
+
+/* Startablauf */
+.m-intro { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: grid; place-items: center; touch-action: pan-y; overflow: auto;
+  padding: calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); box-sizing: border-box; }
+.m-card.win { position: static; width: 100%; max-width: 360px; margin: auto; }
+.m-card .bar { min-height: 44px; }
+.m-card .inner { padding: 16px; gap: 12px; font-size: 14px; }
+.m-card h1 { margin: 0; font: inherit; font-size: 18px; line-height: 1.3; }
+.m-denied { border: 1px solid var(--fg); padding: 8px; }
+.m-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.m-dots { display: flex; justify-content: center; gap: 8px; }
+.m-dots span { width: 8px; height: 8px; border: 1px solid var(--fg); }
+.m-dots span.on { background: var(--fg); }
+
+.m-icon { fill: none; stroke: currentColor; stroke-width: 2; display: block; }
+.m-icon .solid { fill: currentColor; stroke: none; }
+
+/* Karte 4: Ring, Faecher, dann an den Rand gewischt */
+.m-demo { position: relative; height: 110px; border: 1px solid var(--fg); overflow: hidden; }
+.m-demo span { position: absolute; display: grid; place-items: center; box-sizing: border-box; }
+.m-demo-ring { right: 16px; bottom: 12px; width: 36px; height: 36px; animation: m-demo-ring 7s ease-in-out infinite; }
+.m-demo-btn { right: 18px; bottom: 14px; width: 32px; height: 32px; border: 1px solid var(--fg); background: var(--bg); opacity: 0; animation: 7s ease-in-out infinite; }
+.m-demo-sound { animation-name: m-demo-sound; }
+.m-demo-tune { animation-name: m-demo-tune; }
+.m-demo-more { animation-name: m-demo-more; }
+.m-demo-strip { right: 0; bottom: 8px; width: 9px; height: 44px; border: 1px solid var(--fg); border-right: 0; opacity: 0; animation: m-demo-strip 7s ease-in-out infinite; }
+@keyframes m-demo-sound { 0%, 12% { opacity: 0; transform: none; } 24%, 50% { opacity: 1; transform: translate(0, -56px); } 60%, 100% { opacity: 0; transform: none; } }
+@keyframes m-demo-tune { 0%, 12% { opacity: 0; transform: none; } 24%, 50% { opacity: 1; transform: translate(-40px, -40px); } 60%, 100% { opacity: 0; transform: none; } }
+@keyframes m-demo-more { 0%, 12% { opacity: 0; transform: none; } 24%, 50% { opacity: 1; transform: translate(-56px, 0); } 60%, 100% { opacity: 0; transform: none; } }
+@keyframes m-demo-ring { 0%, 64% { opacity: 1; transform: none; } 78%, 92% { opacity: 0; transform: translateX(52px); } 100% { opacity: 1; transform: none; } }
+@keyframes m-demo-strip { 0%, 70% { opacity: 0; } 80%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .m-demo span { animation: none; } .m-demo-btn { display: none !important; } }
