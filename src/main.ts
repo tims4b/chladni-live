@@ -908,8 +908,8 @@ async function main() {
     view.guides = gd.points;
     view.guideAlpha = gd.alpha;
     const computed = performance.now();
-    // hinter den deckenden Startkarten ist nichts zu sehen; ?fps= laesst Bilder aus
-    const drawn = firstFrame || (!(shell.mobile && ui?.covering()) && (!limiter || limiter.ready(now)));
+    // hinter den deckenden Startkarten ist nichts zu sehen (mit Messanzeige wird trotzdem gezeichnet); ?fps= laesst Bilder aus
+    const drawn = firstFrame || ((meter !== null || !(shell.mobile && ui?.covering())) && (!limiter || limiter.ready(now)));
     if (drawn) view.draw(cur.field, cur.plate.nx, cur.plate.ny);
     const painted = performance.now();
     if (meter) {
