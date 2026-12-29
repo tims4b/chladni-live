@@ -14,6 +14,12 @@ export interface Shell {
   themeColor(): void;
   /** Das erste Bild ist da. */
   loaded(): void;
+  /** Kurze Meldung oben, nur im Handy-Modus. */
+  notice(text: string): void;
+  /** Die Platte liess sich nicht laden. Erfuellt sich beim Antippen. */
+  failed(): Promise<void>;
+  /** Am Handy: bei einem Fehler nachfragen und erneut versuchen, bis es klappt. */
+  retry<T>(load: () => Promise<T>): Promise<T>;
 }
 
 export function createShell(q: URLSearchParams): Shell {
@@ -25,8 +31,33 @@ export function createShell(q: URLSearchParams): Shell {
   root.classList.toggle('mobile', mobile);
   if (q.get('ui') === '0') root.classList.add('mobile-bare');
 
-  const loading = el('div', 'm-loading m-box', TEXTS.hints.loading);
+  const loading = el('button', 'm-loading m-box', TEXTS.hints.loading);
+  loading.type = 'button';
+  loading.disabled = true;
   document.body.append(loading);
+  let shown = false;
+  let note: HTMLElement | null = null;
+  let noteTimer: number | undefined;
+
+  const failed = () =>
+    new Promise<void>((resolve) => {
+      loading.textContent = TEXTS.hints.plateFailed;
+      loading.classList.add('m-failed');
+      loading.disabled = false;
+      document.body.append(loading);
+      loading.addEventListener(
+        'click',
+        () => {
+          loading.classList.remove('m-failed');
+          loading.disabled = true;
+          // vor dem ersten Bild steht wieder der Ladehinweis, danach bleibt die alte Figur
+          if (shown) loading.remove();
+          else loading.textContent = TEXTS.hints.loading;
+          resolve();
+        },
+        { once: true },
+      );
+    });
 
   const update = () => {
     const next = detect();
@@ -48,6 +79,29 @@ export function createShell(q: URLSearchParams): Shell {
       const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
       document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
     },
-    loaded: () => loading.remove(),
+    loaded() {
+      shown = true;
+      loading.remove();
+    },
+    notice(text) {
+      if (!mobile) return;
+      note?.remove();
+      note = el('div', 'm-notice m-box', text);
+      note.setAttribute('role', 'alert');
+      document.body.append(note);
+      clearTimeout(noteTimer);
+      noteTimer = window.setTimeout(() => note?.remove(), 6000);
+    },
+    failed,
+    async retry(load) {
+      for (;;) {
+        try {
+          return await load();
+        } catch (e) {
+          if (!mobile) throw e;
+          await failed();
+        }
+      }
+    },
   };
 }

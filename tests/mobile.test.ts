@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LINE_PX, cellSize, fanPositions, isMobile, needsRebuild, settleRing, FAN_BUTTON } from '../src/mobile/logic';
+import { LINE_PX, cellSize, fanPositions, isInAppBrowser, isMobile, micProblem, needsRebuild, settleRing, FAN_BUTTON } from '../src/mobile/logic';
+import { AUDIO_EXTENSIONS, TOUCH_ACCEPT, isAudioFile } from '../src/audio/files';
 import { asciiGrid, LINE_HEIGHT } from '../src/render/ramp';
 import { Exciter } from '../src/input/exciter';
 import type { Point } from '../src/physics/plate';
@@ -111,5 +112,36 @@ describe('touch mode of the exciter', () => {
   it('cycling from it continues with the desktop modes', () => {
     const e = make();
     expect(e.cycle()).toBe('auto');
+  });
+});
+
+describe('in app browsers', () => {
+  const safari = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  it('are recognised by the user agent', () => {
+    for (const tag of ['[FBAN/FBIOS]', '[FBAV/1.0]', 'Instagram 300.0', 'Line/13.1.0', 'MicroMessenger/8.0', 'WhatsApp/2.24']) expect(isInAppBrowser(`${safari} ${tag}`), tag).toBe(true);
+    expect(isInAppBrowser(safari)).toBe(false);
+    expect(isInAppBrowser(`${safari} Online/1.0`)).toBe(false);
+  });
+  it('choose the error text', () => {
+    const env = { hasApi: true, secure: true, userAgent: safari };
+    expect(micProblem({ ...env, errorName: 'NotAllowedError' })).toBe('denied');
+    expect(micProblem({ ...env, errorName: 'SecurityError' })).toBe('denied');
+    expect(micProblem({ ...env, userAgent: `${safari} Instagram 1`, errorName: 'NotAllowedError' })).toBe('unusable');
+    expect(micProblem({ ...env, errorName: 'NotFoundError' })).toBe('missing');
+    expect(micProblem({ ...env, errorName: 'NotReadableError' })).toBe('unusable');
+    expect(micProblem({ ...env, hasApi: false })).toBe('unusable');
+    expect(micProblem({ ...env, secure: false, errorName: 'NotAllowedError' })).toBe('unusable');
+  });
+});
+
+describe('audio file picker', () => {
+  it('names audio only on touch devices', () => {
+    expect(TOUCH_ACCEPT.split(',')).toEqual(['audio/*', '.mp3', '.wav', '.m4a', '.aac', '.flac', '.ogg', '.aif', '.aiff']);
+    expect(TOUCH_ACCEPT).not.toContain('video');
+  });
+  it('accepts a listed extension even without a type', () => {
+    for (const e of AUDIO_EXTENSIONS) expect(isAudioFile(`Song${e.toUpperCase()}`, '')).toBe(true);
+    expect(isAudioFile('x.bin', 'audio/x-m4a')).toBe(true);
+    expect(isAudioFile('notes.txt', 'text/plain')).toBe(false);
   });
 });

@@ -32,7 +32,7 @@ export interface Recorder {
   stop(): void;
 }
 
-export function startRecording(canvas: HTMLCanvasElement, audio: MediaStream | null, onDone: () => void): Recorder {
+export function startRecording(canvas: HTMLCanvasElement, audio: MediaStream | null, onDone: () => void, onError: () => void = () => {}): Recorder {
   if (typeof MediaRecorder === 'undefined') throw new Error('recording is not supported here');
   const stream = canvas.captureStream(60);
   audio?.getAudioTracks().forEach((t) => stream.addTrack(t));
@@ -42,7 +42,9 @@ export function startRecording(canvas: HTMLCanvasElement, audio: MediaStream | n
   mr.ondataavailable = (e) => {
     if (e.data.size) chunks.push(e.data);
   };
+  mr.onerror = onError;
   mr.onstop = () => {
+    if (!chunks.length) onError(); // nichts aufgenommen
     stream.getTracks().forEach((t) => t.stop());
     const blob = new Blob(chunks, { type: mr.mimeType || 'video/webm' });
     const a = document.createElement('a');

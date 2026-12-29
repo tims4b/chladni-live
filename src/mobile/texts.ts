@@ -97,5 +97,15 @@ export const TEXTS = {
     ringBack: "tap the edge to bring the ring back",
     // in der Bildmitte, bis das erste Bild da ist
     loading: "loading the plate",
+    // oben, wenn eine Datei nicht abgespielt werden kann
+    badFile: "this file can't be played. try an mp3, wav or m4a.",
+    // Karte 2 und Blatt "sound", wenn das Mikrofon hier gar nicht geht (eingebauter Browser, http)
+    micUnusable: "this browser can't use the microphone here. open the page in safari or chrome, or pick a file instead.",
+    // Karte 2 und Blatt "sound", wenn es kein Mikrofon gibt
+    micMissing: "no microphone found. pick a file instead.",
+    // an der Stelle des Bildes, antippbar
+    plateFailed: "the plate didn't load. tap to try again.",
+    // oben, wenn die Aufnahme scheitert
+    recordFailed: "recording didn't work on this device.",
   },
 };

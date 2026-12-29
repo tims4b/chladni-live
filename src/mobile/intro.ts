@@ -3,6 +3,8 @@
 import type { AppApi } from './api';
 import { button, el } from './dom';
 import { icon } from './icons';
+import type { MicProblem } from './logic';
+import { micText } from './micText';
 import { TEXTS } from './texts';
 
 const T = TEXTS.onboarding;
@@ -17,8 +19,10 @@ export interface Intro {
 export function showIntro(done: () => void): Intro {
   let api: AppApi | null = null;
   let card = 0;
-  let denied = false;
+  let problem: MicProblem | null = null;
   let busy = false;
+  /** Karte 3 wurde durch eine Datei erreicht; laesst sie sich nicht abspielen, geht es zurueck. */
+  let viaFile = false;
   const root = el('div', 'm-intro');
   root.setAttribute('role', 'dialog');
   document.body.append(root);
@@ -36,13 +40,10 @@ export function showIntro(done: () => void): Intro {
   const mic = async () => {
     if (!api || busy) return;
     busy = true;
-    const ok = await api.startMic();
+    problem = await api.startMic();
     busy = false;
-    if (ok) go(2);
-    else {
-      denied = true;
-      render();
-    }
+    if (problem === null) go(2);
+    else render();
   };
 
   const demo = () => {
@@ -73,8 +74,8 @@ export function showIntro(done: () => void): Intro {
     body.append(el('h1', '', title), el('p', '', text));
     if (card === 3) body.append(demo());
     if (card === 1) {
-      if (denied) {
-        const p = el('p', 'm-denied', T.micDenied);
+      if (problem) {
+        const p = el('p', 'm-denied', micText(problem));
         p.setAttribute('role', 'alert');
         body.append(p);
       }
@@ -109,7 +110,14 @@ export function showIntro(done: () => void): Intro {
     attach(a) {
       api = a;
       a.onInput(() => {
-        if (root.isConnected && card === 1 && a.inputKind() === 'file') go(2);
+        if (!root.isConnected) return;
+        if (card === 1 && a.inputKind() === 'file') {
+          viaFile = true;
+          go(2);
+        } else if (viaFile && card === 2 && !a.inputKind()) {
+          viaFile = false;
+          go(1);
+        }
       });
       if (card === 1) render();
     },

@@ -2,6 +2,8 @@
 // Jeder Eingang liefert einen AudioNode (Quelle), einen MediaStream-Audiotrack
 // (fuer spaeteres Recording) und eine stop()-Funktion.
 
+import { isAudioFile } from './files';
+
 export type InputKind = 'system' | 'mic' | 'file';
 
 export interface AudioInput {
@@ -144,12 +146,12 @@ export async function openMic(ctx: AudioContext, deviceId?: string): Promise<Aud
   } catch (e) {
     const name = (e as DOMException).name;
     if (name === 'NotAllowedError') {
-      throw new InputError('denied', 'microphone access was declined. allow it in the address bar and try again, or load an audio file.');
+      throw new InputError('denied', 'microphone access was declined. allow it in the address bar and try again, or load an audio file.', { name });
     }
     if (name === 'NotFoundError' || name === 'OverconstrainedError') {
-      throw new InputError('notfound', 'no microphone was found. connect one or load an audio file instead.');
+      throw new InputError('notfound', 'no microphone was found. connect one or load an audio file instead.', { name });
     }
-    throw new InputError('error', `could not open the microphone (${name}). load an audio file instead.`);
+    throw new InputError('error', `could not open the microphone (${name}). load an audio file instead.`, { name });
   }
   const track = stream.getAudioTracks()[0];
   const src = ctx.createMediaStreamSource(stream);
@@ -185,7 +187,7 @@ export function primeMedia(): HTMLVideoElement {
 
 export function openFile(ctx: AudioContext, file: File, host: HTMLElement, primed?: HTMLMediaElement): AudioInput {
   const isVideo = file.type.startsWith('video/');
-  if (!isVideo && !file.type.startsWith('audio/')) {
+  if (!isVideo && !isAudioFile(file.name, file.type)) {
     throw new InputError('badfile', `"${file.name}" is not an audio or video file.`);
   }
   const url = URL.createObjectURL(file);
@@ -211,14 +213,18 @@ export function openFile(ctx: AudioContext, file: File, host: HTMLElement, prime
     stop() {
       el.pause();
       src.disconnect();
-      host.replaceChildren();
+      // Mit vorbereitetem Element (Touch) nur das eigene entfernen, sonst haelt der Browser die neue Datei an
+      if (primed) el.remove();
+      else host.replaceChildren();
       URL.revokeObjectURL(url);
     },
   };
-  el.addEventListener('error', () => input.onEnded?.('that file could not be played. try another audio or video file.'));
+  const unplayable = () => input.onEnded?.('that file could not be played. try another audio or video file.');
+  el.addEventListener('error', unplayable);
   // play() kann von Autoplay-Regeln blockiert werden; Drop ist eine Geste, daher meist ok.
-  void el.play().catch(() => {
-    /* Nutzer kann ueber die Controls starten */
+  void el.play().catch((e: DOMException) => {
+    // sonst blockiert: Nutzer kann ueber die Controls starten
+    if (e.name === 'NotSupportedError') unplayable();
   });
   return input;
 }

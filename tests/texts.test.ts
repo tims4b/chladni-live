@@ -8,7 +8,7 @@ const KEYS: Record<string, string[]> = {
   tune: ['title', 'moves', 'finger', 'music', 'character', 'texture', 'figures', 'look', 'ascii', 'drawn', 'letters', 'big', 'medium', 'small', 'theme', 'dark', 'light'],
   more: ['title', 'record', 'fullscreen', 'about', 'intro'],
   about: ['first', 'second', 'third'],
-  hints: ['tapRing', 'soundStopped', 'ringBack', 'loading'],
+  hints: ['tapRing', 'soundStopped', 'ringBack', 'loading', 'badFile', 'micUnusable', 'micMissing', 'plateFailed', 'recordFailed'],
 };
 
 describe('mobile texts', () => {
@@ -17,13 +17,14 @@ describe('mobile texts', () => {
     const missing = Object.entries(KEYS).flatMap(([area, keys]) => keys.filter((k) => typeof texts[area]?.[k] !== 'string').map((k) => `${area}.${k}`));
     expect(missing, `missing texts: ${missing.join(', ')}`).toEqual([]);
   });
-  it('has no empty text, colon or dash', () => {
+  it('has no empty text, colon, dash or capital letter', () => {
     const bad: string[] = [];
     for (const [area, entries] of Object.entries(texts)) {
       for (const [key, text] of Object.entries(entries)) {
         if (!text.trim()) bad.push(`${area}.${key} is empty`);
         if (text.includes(':')) bad.push(`${area}.${key} has a colon`);
         if (/[\u2012-\u2015]/.test(text)) bad.push(`${area}.${key} has a dash`);
+        if (text !== text.toLowerCase()) bad.push(`${area}.${key} has a capital letter`);
       }
     }
     expect(bad, bad.join(', ')).toEqual([]);

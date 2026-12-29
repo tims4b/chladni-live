@@ -4,7 +4,8 @@
 import type { AppApi } from './api';
 import { button, el } from './dom';
 import { icon } from './icons';
-import { DENSITIES, type Side } from './logic';
+import { DENSITIES, type MicProblem, type Side } from './logic';
+import { micText } from './micText';
 import type { FanTarget } from './ring';
 import { TEXTS } from './texts';
 
@@ -19,7 +20,7 @@ export function createSheets(api: () => AppApi, hooks: { closed(): void; intro()
   let sheet: HTMLElement | null = null;
   let ticker: number | undefined;
   let refresh: (() => void) | null = null;
-  let micDenied = false;
+  let problem: MicProblem | null = null;
   let listening = false;
 
   const remove = () => {
@@ -99,25 +100,24 @@ export function createSheets(api: () => AppApi, hooks: { closed(): void; intro()
     const T = TEXTS.sound;
     const row = el('div', 'm-three');
     const mic = button('m-btn', T.microphone, async () => {
-      micDenied = false;
+      problem = null;
       listening = true;
-      const ok = await api().startMic();
+      problem = await api().startMic();
       listening = false;
-      micDenied = !ok;
       refresh?.();
     });
     const file = button('m-btn', T.file, () => {
-      micDenied = false;
+      problem = null;
       api().pickFile();
     });
     const stop = button('m-btn', T.stop, () => {
-      micDenied = false;
+      problem = null;
       api().stop();
     });
     row.append(mic, file, stop);
     const status = el('p', 'm-status');
     status.setAttribute('aria-live', 'polite');
-    const denied = el('p', 'm-denied', TEXTS.onboarding.micDenied);
+    const denied = el('p', 'm-denied');
     const meter = el('div', 'm-meter');
     const level = el('span');
     meter.setAttribute('aria-hidden', 'true');
@@ -131,8 +131,9 @@ export function createSheets(api: () => AppApi, hooks: { closed(): void; intro()
       file.setAttribute('aria-pressed', String(kind === 'file'));
       const text = kind === 'mic' ? T.listening : kind === 'file' ? T.playing : T.none;
       if (status.textContent !== text) status.textContent = text;
-      denied.hidden = !micDenied || kind !== null;
-      level.style.width = `${Math.round(api().level() * 100)}%`;
+      denied.hidden = !problem || kind !== null;
+      if (problem && denied.textContent !== micText(problem)) denied.textContent = micText(problem);
+      level.style.transform = `scaleX(${api().level().toFixed(2)})`;
     };
     refresh();
     ticker = window.setInterval(() => refresh?.(), 100);
@@ -194,7 +195,7 @@ export function createSheets(api: () => AppApi, hooks: { closed(): void; intro()
 
   return {
     open(target, side) {
-      micDenied = false;
+      problem = null;
       const body = frame(TEXTS[target].title, side);
       if (target === 'sound') sound(body);
       else if (target === 'tune') tune(body);

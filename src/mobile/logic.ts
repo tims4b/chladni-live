@@ -59,3 +59,18 @@ export function fanPositions(side: Side, ringX: number, ringY: number): { x: num
     return { x: ringX + dir * FAN_RADIUS * Math.sin(a), y: ringY - FAN_RADIUS * Math.cos(a) };
   });
 }
+
+/** Eingebaute Browser in Apps. Dient nur dazu, den passenden Text zu waehlen. */
+export function isInAppBrowser(userAgent: string): boolean {
+  return /FBAN|FBAV|Instagram|\bLine\/|MicroMessenger|WhatsApp/.test(userAgent);
+}
+
+export type MicProblem = 'denied' | 'unusable' | 'missing';
+
+/** Warum das Mikrofon nicht startete. errorName ist der Name des Fehlers aus der Abfrage, falls es eine gab. */
+export function micProblem(env: { hasApi: boolean; secure: boolean; userAgent: string; errorName?: string }): MicProblem {
+  if (!env.hasApi || !env.secure) return 'unusable';
+  if (env.errorName === 'NotFoundError' || env.errorName === 'OverconstrainedError') return 'missing';
+  if ((env.errorName === 'NotAllowedError' || env.errorName === 'SecurityError') && !isInAppBrowser(env.userAgent)) return 'denied';
+  return 'unusable';
+}

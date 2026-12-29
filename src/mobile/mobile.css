@@ -16,7 +16,10 @@ html.mobile, html.mobile body {
 /* Am Handy gibt es statt Panel, Startbox und Vollbild-Symbol nur den Ring */
 html.mobile #panel, html.mobile #about, html.mobile #hint, html.mobile #fs { display: none !important; }
 
-.m-loading { left: 50%; top: 50%; transform: translate(-50%, -50%); white-space: nowrap; font-size: 14px; }
+.m-loading:disabled { color: var(--fg); opacity: 1; }
+.m-loading { left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100vw - 32px); font: inherit; font-size: 14px; text-align: center; }
+.m-loading.m-failed { z-index: 45; min-height: 44px; padding: 10px 14px; border-radius: 0; cursor: pointer; }
+.m-notice { left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 46; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; font-size: 14px; line-height: 1.3; pointer-events: none; }
 
 /* Knoepfe wie im Panel, nur groesser */
 .m-btn, .m-quiet, .m-skip { font: inherit; font-size: 14px; color: inherit; cursor: pointer; border-radius: 0; min-height: 44px; min-width: 44px; }
@@ -95,7 +98,7 @@ html.mobile #panel, html.mobile #about, html.mobile #hint, html.mobile #fs { dis
 .m-three .m-btn { height: 64px; padding: 3px; }
 .m-status { min-height: 1.4em; }
 .m-meter { height: 10px; border: 1px solid var(--fg); }
-.m-meter span { display: block; height: 100%; width: 0; background: var(--fg); }
+.m-meter span { display: block; height: 100%; width: 100%; background: var(--fg); transform-origin: left; transform: scaleX(0); }
 .m-line { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; align-items: center; }
 .m-choice { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .m-choice .m-btn { padding: 3px 2px; }

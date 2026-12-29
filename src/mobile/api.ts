@@ -1,12 +1,12 @@
 // Was die Handy-Oberflaeche von der App braucht. main.ts stellt es bereit.
 
-import type { Density } from './logic';
+import type { Density, MicProblem } from './logic';
 
 export type InputKind = 'mic' | 'file';
 
 export interface AppApi {
-  /** Aus einem Tipp heraus aufrufen (iOS). false: das Mikrofon liess sich nicht oeffnen. */
-  startMic(): Promise<boolean>;
+  /** Aus einem Tipp heraus aufrufen (iOS). Liefert null oder den Grund, warum das Mikrofon nicht startete. */
+  startMic(): Promise<MicProblem | null>;
   /** Oeffnet die Dateiauswahl; aus einem Tipp heraus aufrufen. */
   pickFile(): void;
   inputKind(): InputKind | null;

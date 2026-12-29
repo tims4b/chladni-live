@@ -16,11 +16,14 @@ import { GroupShares, formatReport } from './audio/diag';
 import { DEFAULT_PARAMS, DebugOverlay, type Params } from './ui/debug';
 import { InputError, openFile, openMic, openSystemAudio, primeMedia, systemAudioSupported, type AudioInput } from './audio/inputs';
 import { DEFAULT_CELL, DEFAULT_CHARSET, View } from './render/view';
-import { DENSITIES, cellSize, needsRebuild, type Density } from './mobile/logic';
+import { DENSITIES, cellSize, micProblem, needsRebuild, type Density } from './mobile/logic';
 import { createShell } from './mobile/shell';
 import { createMobileUi, type MobileUi } from './mobile/ui';
 import type { AppApi } from './mobile/api';
 import { KEYS, read, write } from './mobile/storage';
+import { TOUCH_ACCEPT } from './audio/files';
+import { micText } from './mobile/micText';
+import { TEXTS } from './mobile/texts';
 import { applyUiFont, fontList, loadCustomFont, registerBundledFonts, type FontEntry } from './render/fonts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -281,9 +284,9 @@ async function main() {
   }
   if (q.get('font') && fontList.some((f) => f.id === q.get('font'))) fontSel.value = q.get('font')!;
   const store = new PlateStore();
-  await store.init();
+  await shell.retry(() => store.init());
   let curIdx = pickPlate(window.innerWidth, window.innerHeight, store.infos);
-  let cur: PlateRuntime = await store.load(curIdx);
+  let cur: PlateRuntime = await shell.retry(() => store.load(curIdx));
   await apply();
 
   const shaper = new Shaper();
@@ -400,6 +403,8 @@ async function main() {
     inputEl.textContent = 'no input';
     inputChanged();
   };
+  /** Fehler des letzten gescheiterten Starts */
+  let startError: unknown;
   const startInput = async (label: string, open: (c: AudioContext) => Promise<AudioInput> | AudioInput) => {
     msg.textContent = '';
     try {
@@ -416,15 +421,20 @@ async function main() {
       shares?.reset();
       input.onEnded = (message) => {
         msg.textContent = message ?? `the ${label} input ended.`;
+        const wasFile = input?.kind === 'file';
         stopInput();
-        lost = true;
+        // eine Datei endet nur, wenn sie sich nicht abspielen laesst (sie laeuft in Schleife)
+        if (wasFile) shell.notice(TEXTS.hints.badFile);
+        else lost = true;
       };
       inputEl.textContent = `${label}, ${Object.values(input.info).slice(0, 2).join(', ').toLowerCase()}`;
       inputStarted();
       inputChanged();
       return true;
     } catch (e) {
+      startError = e;
       msg.textContent = e instanceof InputError ? e.message : `could not start ${label} (${(e as Error).message})`;
+      if (label === 'file') shell.notice(TEXTS.hints.badFile);
       return false;
     }
   };
@@ -439,6 +449,11 @@ async function main() {
   $('bMic').addEventListener('click', () => void startMic());
   $('bStop').addEventListener('click', () => stopInput());
   const audioIn = $<HTMLInputElement>('audioInput');
+  // Auf Touch-Geraeten nur Ton anbieten, sonst oeffnet iOS die Fotomediathek
+  const desktopAccept = audioIn.accept;
+  const applyAccept = () => (audioIn.accept = coarse.matches ? TOUCH_ACCEPT : desktopAccept);
+  applyAccept();
+  coarse.addEventListener('change', applyAccept);
   const pickFile = () => audioIn.click();
   $('bFile').addEventListener('click', pickFile);
   let primed: HTMLMediaElement | undefined;
@@ -498,6 +513,7 @@ async function main() {
       .catch((e) => {
         pending = -1;
         msg.textContent = `could not load the plate, ${(e as Error).message}`;
+        if (shell.mobile) void shell.failed().then(considerPlate);
       });
   };
   layout();
@@ -655,13 +671,19 @@ async function main() {
         input.source.connect(dest);
         audio = dest.stream;
       }
-      rec = startRecording(view.canvas, audio, () => {
-        rec = null;
-        recBtn.textContent = 'record';
-      });
+      rec = startRecording(
+        view.canvas,
+        audio,
+        () => {
+          rec = null;
+          recBtn.textContent = 'record';
+        },
+        () => shell.notice(TEXTS.hints.recordFailed),
+      );
       recBtn.textContent = 'stop and save';
     } catch (e) {
       msg.textContent = `could not record, ${(e as Error).message.toLowerCase()}`;
+      shell.notice(TEXTS.hints.recordFailed);
     }
   };
   recBtn.addEventListener('click', toggleRecord);
@@ -681,7 +703,15 @@ async function main() {
     shell.themeColor();
   };
   const api: AppApi = {
-    startMic,
+    async startMic() {
+      if (await startMic()) return null;
+      return micProblem({
+        hasApi: typeof navigator.mediaDevices?.getUserMedia === 'function',
+        secure: window.isSecureContext,
+        userAgent: navigator.userAgent,
+        errorName: startError instanceof InputError ? startError.info.name : undefined,
+      });
+    },
     pickFile() {
       ensureAudio(); // Audiokontext und Abspiel-Element noch im Tipp anlegen
       primed = primeMedia();
@@ -691,7 +721,8 @@ async function main() {
     onInput: (fn) => void inputListeners.push(fn),
     soundStopped: () => lost || (input !== null && (ctx!.state !== 'running' || input.broken())),
     restart() {
-      if (lost || (input?.kind === 'mic' && input.broken())) void startMic();
+      if (lost || (input?.kind === 'mic' && input.broken()))
+        void api.startMic().then((problem) => problem && shell.notice(micText(problem)));
       else {
         ensureAudio();
         input?.resume?.();
