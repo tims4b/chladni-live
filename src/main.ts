@@ -25,6 +25,7 @@ import { TOUCH_ACCEPT } from './audio/files';
 import { micText } from './mobile/micText';
 import { FrameLimiter, FrameStats, parseSwitches } from './debug/meter';
 import { createHud } from './debug/hud';
+import { StageClock } from './debug/stages';
 import { TEXTS } from './mobile/texts';
 import { applyUiFont, fontList, loadCustomFont, registerBundledFonts, type FontEntry } from './render/fonts';
 
@@ -797,6 +798,8 @@ async function main() {
   });
   let firstFrame = true;
   const meter = debugOn && coarse.matches ? { stats: new FrameStats(), show: createHud(switches), shownAt: 0, compute: 0, other: 0 } : null;
+  const clock = meter ? new StageClock() : null;
+  view.clock = clock;
 
   // Frame-Zeit (Arbeit pro Frame und Abstand der Frames), Mittel und p95 ueber die letzten 300 Frames
   const work: number[] = [];
@@ -817,6 +820,7 @@ async function main() {
   const loop = (now: number) => {
     requestAnimationFrame(loop);
     const now0 = performance.now();
+    clock?.start();
     const dt = Math.min(0.25, Math.max(0.001, (now - last) / 1000));
     last = now;
     frameMs += 0.05 * (dt * 1000 - frameMs);
@@ -824,6 +828,8 @@ async function main() {
     exciter.broadband = params.excSource === 'broadband';
     exciter.centerDebug = params.excSource === 'centre';
     const live = input && analyser ? analyser.update(dt) : false;
+    clock?.lap('audio');
+    cur.engine.clock = clock;
     const level = gate.step(dt, !!input, !!analyser && !analyser.processor.silent); // Sweep haengt am absoluten Pegel (mit Hysterese), nicht am gewhiteten
     const t = now / 1000;
     if (live && analyser && input) {
@@ -857,6 +863,7 @@ async function main() {
           alt = { ...alt, hz: m2.hz, amps: m2.amps };
         }
       }
+      clock?.lap('drive');
       cur.engine.update(hz, amps, cur.part, params.eta, 1, dt, cur.field, params.tilt, sh.slew, analyser.processor.fade, params.focus, params.qTauMs / 1000, alt);
       if (overlay.visible) shares?.add(cur.plateHz, shaper.amps, cur.part, params.eta, 1, params.tilt);
     } else if (!input || level > 0) {
@@ -878,6 +885,7 @@ async function main() {
       }
       exciter.participation(cur.plate, t, autoPoint(), cur.part);
       // Einblenden (Start, nach Stille): Formverlauf auf ca. 1 s begrenzt
+      clock?.lap('drive');
       cur.engine.update(idleBand, idleAmp, cur.part, cur.plate.defaultEta, 1, dt, cur.field, 0, gate.rising ? 1 / 1 : Infinity);
     }
     if (input && analyser && now - lastStats > 500) {
@@ -907,6 +915,7 @@ async function main() {
     const gd = exciter.guides(now / 1000);
     view.guides = gd.points;
     view.guideAlpha = gd.alpha;
+    clock?.lap('drive');
     const computed = performance.now();
     // hinter den deckenden Startkarten ist nichts zu sehen (mit Messanzeige wird trotzdem gezeichnet); ?fps= laesst Bilder aus
     const drawn = firstFrame || ((meter !== null || !(shell.mobile && ui?.covering())) && (!limiter || limiter.ready(now)));
@@ -914,10 +923,12 @@ async function main() {
     const painted = performance.now();
     if (meter) {
       // ausgelassene Bilder zaehlen ihre Rechenzeit zum naechsten gezeichneten
-      meter.compute += computed - now0 + (drawn ? view.mapMs : 0);
+      meter.compute += computed - now0;
       meter.other += performance.now() - painted;
       if (drawn) {
-        meter.stats.push({ t: now, compute: meter.compute, draw: painted - computed - view.mapMs, other: meter.other });
+        const { stages, runs } = clock!.take();
+        const inDraw = stages.peak + stages.cells; // liegt in view.draw, zaehlt zur Berechnung
+        meter.stats.push({ t: now, compute: meter.compute + inDraw, draw: painted - computed - inDraw, other: meter.other, stages, runs });
         meter.compute = meter.other = 0;
       }
     }

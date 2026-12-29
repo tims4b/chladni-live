@@ -1,4 +1,5 @@
 import { plateToWindow, windowToGrid, type Stage } from '../layout/stage';
+import type { StageClock } from '../debug/stages';
 import { brightness, maxAbs, sampleGrid } from './brightness';
 import { changedCells } from './dirty';
 import { FontEntry, ensureFont } from './fonts';
@@ -22,8 +23,8 @@ export class View {
   /** Versuche (?debug=1): nur geaenderte Zellen zeichnen bzw. gar keine. */
   dirty = false;
   plain = false;
-  /** Zeit fuer die Abbildung des Felds auf Zellen oder Pixel im letzten Bild (ms). */
-  mapMs = 0;
+  /** Nur mit Messanzeige gesetzt. */
+  clock: StageClock | null = null;
   /** Zeichen je Zelle: aktuelles und letztes Bild. */
   private cells: string[] = [];
   private shown: string[] = [];
@@ -117,9 +118,10 @@ export class View {
       this.colors = { theme, fg: parseHex(css.getPropertyValue('--fg')), bg: parseHex(css.getPropertyValue('--bg')) };
     }
     const { fg, bg } = this.colors;
+    this.clock?.start();
     const wmax = maxAbs(field);
+    this.clock?.lap('peak');
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    this.mapMs = 0;
     if (this.plain) {
       this.ctx.fillStyle = `rgb(${bg})`;
       this.ctx.fillRect(0, 0, this.w, this.h);
@@ -184,7 +186,6 @@ export class View {
       g.fillRect(0, 0, this.w, this.h);
       return;
     }
-    const started = performance.now();
     const m = this.metrics;
     const { rows, cellH, fontSize, cellW, cols } = asciiGrid(this.w, this.h, this.cell, m);
     const x0 = (this.w - cols * cellW) / 2;
@@ -212,7 +213,7 @@ export class View {
     for (let i = 0; i < count; i++) {
       cells[i] = this.lut[Math.round(brightness(sampleGrid(f, nx, ny, uv[2 * i], uv[2 * i + 1]), wmax) * last)];
     }
-    this.mapMs = performance.now() - started;
+    this.clock?.lap('cells');
 
     g.font = `${fontSize}px ${this.font.family}`;
     g.textBaseline = 'middle';
@@ -292,7 +293,6 @@ export class View {
       }
       this.pixUvKey = key;
     }
-    const started = performance.now();
     const uv = this.pixUv;
     let k = 0;
     for (let y = 0, j = 0; y < H; y++) {
@@ -304,7 +304,7 @@ export class View {
         d[k++] = 255;
       }
     }
-    this.mapMs = performance.now() - started;
+    this.clock?.lap('cells');
     this.offCtx.putImageData(this.img, 0, 0);
     this.ctx.imageSmoothingEnabled = true;
     this.ctx.imageSmoothingQuality = 'high';

@@ -1,6 +1,7 @@
 // Gemeinsame Feldberechnung fuer Idle-Sweep und Audio: Baender (Frequenz, Amplitude) -> Modengewichte
 // -> Superposition -> globale Phase (PhaseTracker). Der Idle-Sweep ist ein einzelnes Band.
 
+import type { StageClock } from '../debug/stages';
 import { PhaseTracker } from './phase';
 import type { Plate } from './plate';
 
@@ -125,6 +126,9 @@ export class FieldEngine {
     this.im = new Float32Array(plate.nCells);
   }
 
+  /** Nur mit Messanzeige gesetzt. */
+  clock: StageClock | null = null;
+
   /** Slew-Limit: Zustand der normierten q-Form und Statistik (Diagnose). */
   private readonly sRe: Float64Array;
   private readonly sIm: Float64Array;
@@ -221,7 +225,13 @@ export class FieldEngine {
       mixQ(this.qRe, this.qIm, this.bRe, this.bIm, alt.mix);
     }
     if (Number.isFinite(slew)) this.limit(slew, fade, dt, qTau);
+    this.clock?.lap('weights');
     this.plate.superpose(this.qRe, this.qIm, this.re, this.im);
+    this.clock?.lap('sum');
     this.phase.apply(this.re, this.im, out, dt);
+    if (this.clock) {
+      this.clock.lap('phase');
+      this.clock.runs++;
+    }
   }
 }

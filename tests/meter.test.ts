@@ -34,19 +34,23 @@ describe('frame limiter', () => {
   });
 });
 
+const none = { audio: 0, drive: 0, weights: 0, sum: 0, phase: 0, peak: 0, cells: 0 };
+
 describe('frame figures', () => {
   it('averages over two seconds and counts slow frames', () => {
     const s = new FrameStats();
     expect(s.summary()).toBeNull();
     let t = 0;
-    for (let i = 0; i < 200; i++) s.push({ t: (t += 20), compute: 2, draw: 3, other: 1 });
-    s.push({ t: (t += 100), compute: 2, draw: 3, other: 1 });
+    for (let i = 0; i < 200; i++) s.push({ t: (t += 20), compute: 2, draw: 3, other: 1, stages: { ...none, sum: 4 }, runs: 1 });
+    s.push({ t: (t += 100), compute: 2, draw: 3, other: 1, stages: { ...none, sum: 4 }, runs: 1 });
     const r = s.summary()!;
     expect(r.gapMs).toBeGreaterThan(20);
     expect(r.gapMs).toBeLessThan(22);
     expect(r.worstFps).toBeCloseTo(10);
     expect(r.slow).toBe(1);
     expect(r.draw).toBeCloseTo(3);
+    expect(r.stages.sum).toBeCloseTo(4);
+    expect(r.runs).toBeCloseTo(1);
   });
   it('names the bottleneck', () => {
     expect(verdict(5, 16.7, null)).toBe('smooth');

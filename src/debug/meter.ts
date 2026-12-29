@@ -1,5 +1,7 @@
 // Messwerte fuer die Anzeige auf Touch-Geraeten und die Versuchs-Schalter. Reine Logik, ohne DOM.
 
+import { STAGES, type StageTimes } from './stages';
+
 export interface Switches {
   /** Obergrenze fuer das Pixelverhaeltnis des Canvas. */
   dpr: number | null;
@@ -42,6 +44,9 @@ export interface Frame {
   compute: number;
   draw: number;
   other: number;
+  stages: StageTimes;
+  /** Physiklaeufe fuer dieses Bild. */
+  runs: number;
 }
 
 export interface Summary {
@@ -53,6 +58,8 @@ export interface Summary {
   other: number;
   /** Bilder mit mehr als SLOW_MS Abstand. */
   slow: number;
+  stages: StageTimes;
+  runs: number;
 }
 
 export const WINDOW_MS = 2000;
@@ -81,6 +88,8 @@ export class FrameStats {
       draw: mean('draw'),
       other: mean('other'),
       slow: this.frames.filter((f) => f.gap > SLOW_MS).length,
+      stages: Object.fromEntries(STAGES.map((k) => [k, this.frames.reduce((s, f) => s + f.stages[k], 0) / n])) as StageTimes,
+      runs: this.frames.reduce((s, f) => s + f.runs, 0) / n,
     };
   }
 }

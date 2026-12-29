@@ -8,7 +8,7 @@ const KEYS: Record<string, string[]> = {
   tune: ['title', 'moves', 'finger', 'music', 'character', 'texture', 'figures', 'look', 'ascii', 'drawn', 'letters', 'big', 'medium', 'small', 'theme', 'dark', 'light'],
   more: ['title', 'record', 'fullscreen', 'about', 'intro'],
   about: ['first', 'second', 'third'],
-  meter: ['fps', 'average', 'worst', 'frame', 'slow', 'compute', 'draw', 'other', 'canvas', 'css', 'device', 'dpr', 'cells', 'switches', 'none', 'dirty', 'plain', 'smooth', 'scriptBound', 'gpuBound'],
+  meter: ['fps', 'average', 'worst', 'frame', 'slow', 'compute', 'audio', 'drive', 'weights', 'sum', 'phase', 'peak', 'runs', 'jsTest', 'wasm', 'yes', 'no', 'draw', 'other', 'canvas', 'css', 'device', 'dpr', 'cells', 'switches', 'none', 'dirty', 'plain', 'smooth', 'scriptBound', 'gpuBound'],
   hints: ['tapRing', 'soundStopped', 'ringBack', 'loading', 'badFile', 'micUnusable', 'micMissing', 'plateFailed', 'recordFailed'],
 };
 
