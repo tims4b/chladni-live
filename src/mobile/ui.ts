@@ -1,8 +1,13 @@
-// Steuerung der Handy-Oberflaeche.
+// Steuerung der Handy-Oberflaeche: Startablauf, Ring, Hinweise.
 
 import type { AppApi } from './api';
 import { showIntro, type Intro } from './intro';
+import { createRing } from './ring';
 import { KEYS, read, write } from './storage';
+import { TEXTS } from './texts';
+
+/** So lange nach dem Erscheinen der Figur kommt der Hinweis zum Ring. */
+const RING_HINT_DELAY_MS = 1500;
 
 export interface MobileUi {
   /** Die App ist bereit. */
@@ -13,11 +18,29 @@ export function createMobileUi(q: URLSearchParams): MobileUi {
   const bare = q.get('ui') === '0';
   let api: AppApi | null = null;
   let intro: Intro | null = null;
+  let hintTimer: number | undefined;
+  const ring = createRing(() => {});
 
+  // Einmalig: wer noch keinen Ton hat, erfaehrt, wo er ihn waehlt
+  const offerRingHint = () => {
+    clearTimeout(hintTimer);
+    hintTimer = window.setTimeout(() => {
+      if (intro || !api || api.inputKind() || read(KEYS.ringHint) === '1') return;
+      write(KEYS.ringHint, '1');
+      ring.hint(TEXTS.hints.tapRing);
+    }, RING_HINT_DELAY_MS);
+  };
+  const showStage = () => {
+    if (!api || intro || bare) return;
+    ring.setVisible(true);
+    offerRingHint();
+  };
   const startIntro = () => {
+    ring.setVisible(false);
     intro = showIntro(() => {
       write(KEYS.intro, '1');
       intro = null;
+      showStage();
     });
     if (api) intro.attach(api);
   };
@@ -27,6 +50,7 @@ export function createMobileUi(q: URLSearchParams): MobileUi {
     attach(a) {
       api = a;
       intro?.attach(a);
+      showStage();
     },
   };
 }
