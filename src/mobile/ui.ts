@@ -3,6 +3,7 @@
 import type { AppApi } from './api';
 import { showIntro, type Intro } from './intro';
 import { createRing } from './ring';
+import { createSheets } from './sheets';
 import { KEYS, read, write } from './storage';
 import { TEXTS } from './texts';
 
@@ -19,7 +20,15 @@ export function createMobileUi(q: URLSearchParams): MobileUi {
   let api: AppApi | null = null;
   let intro: Intro | null = null;
   let hintTimer: number | undefined;
-  const ring = createRing(() => {});
+  // Solange ein Blatt offen ist, liegt der Ring nicht darueber
+  const ring = createRing((target) => {
+    ring.setVisible(false);
+    sheets.open(target, ring.side);
+  });
+  const sheets = createSheets(() => api!, {
+    closed: () => ring.setVisible(true),
+    intro: () => startIntro(),
+  });
 
   // Einmalig: wer noch keinen Ton hat, erfaehrt, wo er ihn waehlt
   const offerRingHint = () => {

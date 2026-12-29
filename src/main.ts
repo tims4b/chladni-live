@@ -6,7 +6,7 @@ import { EXCITER_MODES, Exciter, defaultExciterMode, pointerToPlate, type Excite
 import { makeDraggable } from './ui/drag';
 import { Chrome, chromeKey, type PointerSample } from './ui/chrome';
 import { nextRenderMode, panelRows, RENDER_LABEL, RENDER_MODES, type RenderMode } from './ui/renderMode';
-import { startRecording, type Recorder } from './ui/record';
+import { canRecord, startRecording, type Recorder } from './ui/record';
 import type { AltPath } from './physics/engine';
 import { DEFAULT_PEAKS, PeakTracker, pickPeaks } from './audio/peaks';
 import { SweepGate, SweepOsc } from './audio/sweep';
@@ -19,14 +19,11 @@ import { DENSITIES, cellSize, needsRebuild, type Density } from './mobile/logic'
 import { createShell } from './mobile/shell';
 import { createMobileUi, type MobileUi } from './mobile/ui';
 import type { AppApi } from './mobile/api';
+import { KEYS, read, write } from './mobile/storage';
 import { applyUiFont, fontList, loadCustomFont, registerBundledFonts, type FontEntry } from './render/fonts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-const MOVES_KEY = 'chladni.m.moves';
-const CHAR_KEY = 'chladni.m.character';
-const LOOK_KEY = 'chladni.m.look';
-const SIZE_KEY = 'chladni.m.size';
 const HINT_KEY = 'chladni.panelSeen';
 const ABOUT_KEY = 'chladni.aboutClosed';
 const THEME_KEY = 'chladni.theme';
@@ -38,11 +35,6 @@ const store0 = (fn: () => void) => {
   } catch {
     /* localStorage nicht verfuegbar */
   }
-};
-const read = (key: string): string | null => {
-  let v: string | null = null;
-  store0(() => (v = localStorage.getItem(key)));
-  return v;
 };
 
 /** Panel, Vollbild-Icon, Mauszeiger, Hinweise: Zustand in ui/chrome.ts, hier nur DOM und Ereignisse. */
@@ -190,7 +182,7 @@ function setupChrome(q: URLSearchParams) {
     inputChosen = true;
     show();
   };
-  return { pointerStatus, inputStarted, showNote };
+  return { pointerStatus, inputStarted, showNote, canFullscreen, toggleFullscreen };
 }
 
 /** Kurzes Label in der Mitte unten bei Tastenwechsel (e, r); nicht mit ?ui=0. */
@@ -214,7 +206,7 @@ async function main() {
   let ui: MobileUi | null = shell.mobile ? createMobileUi(q) : null;
   const inputListeners: (() => void)[] = [];
   const inputChanged = () => inputListeners.forEach((fn) => fn());
-  const { pointerStatus, inputStarted, showNote } = setupChrome(q);
+  const { pointerStatus, inputStarted, showNote, canFullscreen, toggleFullscreen } = setupChrome(q);
   registerBundledFonts();
   const view = new View($<HTMLCanvasElement>('plate'));
   const msg = $('msg');
@@ -597,7 +589,7 @@ async function main() {
   });
 
   // Zellgroesse (Debug: ?size=), auf dem Handy nach der gewaehlten Dichte
-  let density: Density = DENSITIES.find((d) => d === read(SIZE_KEY)) ?? 'medium';
+  let density: Density = DENSITIES.find((d) => d === read(KEYS.size)) ?? 'medium';
   const applyCell = () => (view.cell = cellSize(shell.mobile, density, q.get('size'), DEFAULT_CELL));
   applyCell();
 
@@ -640,7 +632,7 @@ async function main() {
   // Aufnahme: Canvas plus Audio des Inputs
   const recBtn = $<HTMLButtonElement>('rec');
   let rec: Recorder | null = null;
-  recBtn.addEventListener('click', () => {
+  const toggleRecord = () => {
     if (rec) {
       rec.stop();
       return;
@@ -660,16 +652,17 @@ async function main() {
     } catch (e) {
       msg.textContent = `could not record, ${(e as Error).message.toLowerCase()}`;
     }
-  });
+  };
+  recBtn.addEventListener('click', toggleRecord);
 
   // Handy: eigene Einstellungen. Am Desktop gelten wieder die dortigen Werte.
   const applyDevice = (mobile: boolean) => {
     applyCell();
     if (mobile) {
-      exciter.mode = read(MOVES_KEY) === 'auto' ? 'auto' : 'touch';
-      const look = q.get('view') ?? read(LOOK_KEY);
+      exciter.mode = read(KEYS.moves) === 'auto' ? 'auto' : 'touch';
+      const look = q.get('view') ?? read(KEYS.look);
       if (look) setRender(look === 'draw' ? 'draw' : 'ascii');
-      const ch = q.get('character') ?? read(CHAR_KEY);
+      const ch = q.get('character') ?? read(KEYS.character);
       if (ch !== null) setChar(Number(ch));
       if (q0 && (EXCITER_MODES as readonly string[]).includes(q0)) setMode(q0 as ExciterMode);
     } else if (exciter.mode === 'touch') setMode(defaultExciterMode(window.matchMedia('(hover: hover) and (pointer: fine)').matches));
@@ -684,6 +677,41 @@ async function main() {
     },
     inputKind: () => (input ? (input.kind === 'file' ? 'file' : 'mic') : null),
     onInput: (fn) => void inputListeners.push(fn),
+    stop: stopInput,
+    level() {
+      if (!input || !analyser) return 0;
+      let max = -Infinity;
+      for (const db of analyser.spectrum) max = Math.max(max, db);
+      return Math.min(1, Math.max(0, (max + 90) / 70));
+    },
+    moves: () => (exciter.mode === 'auto' ? 'auto' : 'touch'),
+    setMoves(v) {
+      exciter.mode = v;
+      write(KEYS.moves, v);
+    },
+    character: () => params.character,
+    setCharacter(v) {
+      setChar(v);
+      write(KEYS.character, String(params.character));
+    },
+    look: () => view.mode,
+    setLook(v) {
+      setRender(v);
+      write(KEYS.look, v);
+    },
+    density: () => density,
+    setDensity(v) {
+      density = v;
+      applyCell();
+      write(KEYS.size, v);
+    },
+    theme: () => (themeSel.value === 'light' ? 'light' : 'dark'),
+    setTheme: (v) => setTheme(v, true),
+    canRecord: () => canRecord(),
+    recording: () => rec !== null,
+    toggleRecord,
+    canFullscreen: () => canFullscreen,
+    toggleFullscreen,
   };
   if (shell.mobile) applyDevice(true);
   ui?.attach(api);

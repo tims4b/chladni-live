@@ -6,6 +6,16 @@ export function pickMime(supported: (m: string) => boolean): string {
   return MIME_CANDIDATES.find(supported) ?? '';
 }
 
+/** true, wenn der Browser die Figur in einem der Formate aufnehmen kann. */
+export function canRecord(): boolean {
+  return (
+    typeof MediaRecorder !== 'undefined' &&
+    typeof HTMLCanvasElement !== 'undefined' &&
+    'captureStream' in HTMLCanvasElement.prototype &&
+    pickMime((m) => MediaRecorder.isTypeSupported(m)) !== ''
+  );
+}
+
 export function recordingName(d: Date): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `chladni-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.webm`;
