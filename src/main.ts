@@ -898,7 +898,8 @@ async function main() {
     const gd = exciter.guides(now / 1000);
     view.guides = gd.points;
     view.guideAlpha = gd.alpha;
-    view.draw(cur.field, cur.plate.nx, cur.plate.ny);
+    // hinter den deckenden Startkarten ist nichts zu sehen
+    if (firstFrame || !(shell.mobile && ui?.covering())) view.draw(cur.field, cur.plate.nx, cur.plate.ny);
     if (firstFrame) {
       firstFrame = false;
       shell.loaded();

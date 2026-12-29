@@ -42,6 +42,9 @@ export class View {
   private dpr = 1;
   private uv = new Float32Array(0);
   private uvKey = '';
+  private pixUv = new Float64Array(0);
+  private pixUvKey = '';
+  private colors: { theme: string | undefined; fg: [number, number, number]; bg: [number, number, number] } | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
@@ -61,11 +64,13 @@ export class View {
     this.off.height = Math.max(2, Math.ceil(this.h / PIX_DIV));
     this.img = this.offCtx.createImageData(this.off.width, this.off.height);
     this.uvKey = '';
+    this.pixUvKey = '';
   }
 
   setStage(s: Stage): void {
     this.stage = s;
     this.uvKey = '';
+    this.pixUvKey = '';
   }
 
   /** Font und/oder Zeichensatz setzen; misst die Rampe erst, wenn der Font geladen ist. */
@@ -92,9 +97,13 @@ export class View {
 
   draw(field: Float32Array, nx: number, ny: number): void {
     if (!this.stage) return;
-    const css = getComputedStyle(document.documentElement);
-    const fg = parseHex(css.getPropertyValue('--fg'));
-    const bg = parseHex(css.getPropertyValue('--bg'));
+    // Die Farben haengen nur am Theme; der berechnete Stil wird nicht in jedem Bild gelesen
+    const theme = document.documentElement.dataset.theme;
+    if (!this.colors || this.colors.theme !== theme) {
+      const css = getComputedStyle(document.documentElement);
+      this.colors = { theme, fg: parseHex(css.getPropertyValue('--fg')), bg: parseHex(css.getPropertyValue('--bg')) };
+    }
+    const { fg, bg } = this.colors;
     const wmax = maxAbs(field);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (this.mode === 'ascii') this.drawAscii(field, nx, ny, wmax, fg, bg);
@@ -203,12 +212,26 @@ export class View {
     const W = this.off.width;
     const H = this.off.height;
     const d = this.img.data;
+    // Pixelmitte -> Rasterkoordinate, nur neu berechnen, wenn sich Fenster oder Buehne aendern
+    const key = `${W}x${H}:${this.w}x${this.h}`;
+    if (key !== this.pixUvKey) {
+      this.pixUv = new Float64Array(W * H * 2);
+      let j = 0;
+      for (let y = 0; y < H; y++) {
+        const py = ((y + 0.5) / H) * this.h;
+        for (let x = 0; x < W; x++) {
+          const [u, v] = windowToGrid(st, ((x + 0.5) / W) * this.w, py);
+          this.pixUv[j++] = u;
+          this.pixUv[j++] = v;
+        }
+      }
+      this.pixUvKey = key;
+    }
+    const uv = this.pixUv;
     let k = 0;
-    for (let y = 0; y < H; y++) {
-      const py = ((y + 0.5) / H) * this.h;
-      for (let x = 0; x < W; x++) {
-        const [u, v] = windowToGrid(st, ((x + 0.5) / W) * this.w, py);
-        const h = brightness(sampleGrid(f, nx, ny, u, v), wmax);
+    for (let y = 0, j = 0; y < H; y++) {
+      for (let x = 0; x < W; x++, j += 2) {
+        const h = brightness(sampleGrid(f, nx, ny, uv[j], uv[j + 1]), wmax);
         d[k++] = bg[0] + (fg[0] - bg[0]) * h;
         d[k++] = bg[1] + (fg[1] - bg[1]) * h;
         d[k++] = bg[2] + (fg[2] - bg[2]) * h;

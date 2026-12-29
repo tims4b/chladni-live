@@ -11,6 +11,8 @@ const T = TEXTS.onboarding;
 const SWIPE_PX = 50;
 
 export interface Intro {
+  /** true, solange die Karten die Buehne ganz verdecken. */
+  covering(): boolean;
   /** Die App ist bereit, Ton kann gestartet werden. */
   attach(api: AppApi): void;
   close(): void;
@@ -122,5 +124,6 @@ export function showIntro(done: () => void): Intro {
       if (card === 1) render();
     },
     close: () => root.remove(),
+    covering: () => root.isConnected,
   };
 }

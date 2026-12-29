@@ -13,6 +13,8 @@ const RING_HINT_DELAY_MS = 1500;
 const WATCH_MS = 500;
 
 export interface MobileUi {
+  /** true, solange die Figur verdeckt ist und nicht gezeichnet werden muss. */
+  covering(): boolean;
   /** Die App ist bereit. */
   attach(api: AppApi): void;
 }
@@ -66,6 +68,7 @@ export function createMobileUi(q: URLSearchParams): MobileUi {
   };
 
   return {
+    covering: () => intro?.covering() ?? false,
     attach(a) {
       api = a;
       a.onInput(() => a.inputKind() && ring.clearHint());

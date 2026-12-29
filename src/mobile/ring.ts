@@ -112,11 +112,10 @@ export function createRing(open: (target: FanTarget) => void): Ring {
   };
 
   // Ziehen: der Ring folgt dem Finger, beim Loslassen Ecke oder Rand
-  let drag: { id: number; dx: number; dy: number; x0: number; y0: number; moved: boolean; trail: { t: number; x: number }[] } | null = null;
+  let drag: { id: number; x0: number; y0: number; moved: boolean; trail: { t: number; x: number }[] } | null = null;
   ring.addEventListener('pointerdown', (e) => {
-    const r = ring.getBoundingClientRect();
     ring.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false, trail: [{ t: e.timeStamp, x: e.clientX }] };
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, trail: [{ t: e.timeStamp, x: e.clientX }] };
   });
   ring.addEventListener('pointermove', (e) => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -125,9 +124,7 @@ export function createRing(open: (target: FanTarget) => void): Ring {
     if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < DRAG_PX) return;
     if (!drag.moved) closeFan();
     drag.moved = true;
-    ring.style.left = `${e.clientX - drag.dx}px`;
-    ring.style.top = `${e.clientY - drag.dy}px`;
-    ring.style.right = ring.style.bottom = 'auto';
+    ring.style.transform = `translate(${e.clientX - drag.x0}px, ${e.clientY - drag.y0}px)`;
   });
   const release = (e: PointerEvent) => {
     if (!drag || e.pointerId !== drag.id) return;
@@ -141,7 +138,7 @@ export function createRing(open: (target: FanTarget) => void): Ring {
     const vx = (e.clientX - first.x) / Math.max(1, e.timeStamp - first.t);
     const r = ring.getBoundingClientRect();
     const next = settleRing(r.left + r.width / 2, vx, window.innerWidth);
-    ring.style.left = ring.style.top = ring.style.right = ring.style.bottom = '';
+    ring.style.transform = '';
     side = next.side;
     write(KEYS.ringSide, side);
     if (next.docked) dock();
