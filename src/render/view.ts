@@ -16,6 +16,22 @@ function parseHex(s: string): [number, number, number] {
   return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [0, 0, 0];
 }
 
+/** Die Markierung einer Anregungsstelle. */
+export function paintMarker(g: CanvasRenderingContext2D, x: number, y: number, fg: string, bg: string): void {
+  g.beginPath();
+  g.arc(x, y, 7, 0, Math.PI * 2);
+  g.lineWidth = 4;
+  g.strokeStyle = bg;
+  g.stroke();
+  g.lineWidth = 1.5;
+  g.strokeStyle = fg;
+  g.stroke();
+  g.beginPath();
+  g.arc(x, y, 1.5, 0, Math.PI * 2);
+  g.fillStyle = fg;
+  g.fill();
+}
+
 export class View {
   mode: ViewMode = 'ascii';
   /** Zeilenhoehe einer Zelle in CSS-Pixeln. */
@@ -37,6 +53,8 @@ export class View {
   /** Marker der Anregungspunkte (Plattenmeter) und Deckkraft 0..1. */
   markers: readonly (readonly [number, number])[] = [];
   markerAlpha = 0;
+  /** Gesetzt: die Markierungen gehen dorthin (Fensterpixel) statt ins Canvas. */
+  markerSink: ((points: readonly (readonly [number, number])[], alpha: number) => void) | null = null;
   /** Einrastpunkte als schwache Kreuze (Meter) und ihre Deckkraft. */
   guides: readonly (readonly [number, number])[] = [];
   guideAlpha = 0;
@@ -149,23 +167,15 @@ export class View {
       }
       g.globalAlpha = 1;
     }
-    if (this.markers.length && this.markerAlpha > 0.01) {
+    if (this.markerSink) {
+      const shown = this.markerAlpha > 0.01 ? this.markers.map(([x, y]) => plateToWindow(this.stage!, x, y)) : [];
+      this.markerSink(shown, this.markerAlpha);
+    } else if (this.markers.length && this.markerAlpha > 0.01) {
       const g = this.ctx;
       g.globalAlpha = this.markerAlpha;
       for (const [x, y] of this.markers) {
         const [mx, my] = plateToWindow(this.stage, x, y);
-        g.beginPath();
-        g.arc(mx, my, 7, 0, Math.PI * 2);
-        g.lineWidth = 4;
-        g.strokeStyle = `rgb(${bg})`;
-        g.stroke();
-        g.lineWidth = 1.5;
-        g.strokeStyle = `rgb(${fg})`;
-        g.stroke();
-        g.beginPath();
-        g.arc(mx, my, 1.5, 0, Math.PI * 2);
-        g.fillStyle = `rgb(${fg})`;
-        g.fill();
+        paintMarker(g, mx, my, `rgb(${fg})`, `rgb(${bg})`);
       }
       g.globalAlpha = 1;
     }
