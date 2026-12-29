@@ -133,6 +133,14 @@ safari draws the characters on the canvas softer than chrome, on the same screen
 - **dirty drawing**: it redraws only changed characters. edges of neighbouring characters can differ slightly from a full redraw, so it stays an experiment.
 - **less work per frame**: theme colours are read when the theme changes, the pixel positions of the drawn look are computed once per size, and nothing is drawn while the intro cards hide the plate. the picture is pixel identical.
 
+## computing time on phones
+
+- **what a frame computes**: a sum of 40 modes over the whole plate grid (239 x 103 points on a 21:9 plate, about a million values), then the global phase and the peak of the field. the characters and weights are small next to that. there are no catch up loops, the physics runs once per frame.
+- **meter lines**: with `?debug=1` the box splits the computing time into audio, drive (source, exciter, sweep), weights, mode sum, phase, field max and cells. it also shows physics runs per drawn frame, a fixed speed test and whether webassembly exists. without the javascript compiler the same code is about 50 times slower, and these two lines show that case. without `?debug=1` no clock exists.
+- **four modes per pass**: the mode sum handles four modes at once and rounds after every step, so the result is bit identical. without the compiler it is about a fifth faster.
+- **experiments, not defaults**: `?physhz=N` computes the field at most N times per second with the elapsed time, drawing continues. `?modes=N` sums only the first N modes. both change what is seen.
+- **left alone**: unrolling the phase loop would gain about 2 percent without the compiler and nothing with it.
+
 ## tried and dropped
 
 - **150 modes per plate** (exported and measured): eigenvalues are converged (6 mm against 3 mm within 0.03 % up to mode 150), shapes and fixtures matched, and the frame time stayed fine (5 to 9 ms with the page). it did not improve the product: texture became almost only white with hardly any motion, because 150 modes spread the energy so evenly that no figure stands out. cost was 15 MB of data and about 4 times the superposition time. back to 40.
