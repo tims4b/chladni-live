@@ -45,23 +45,29 @@ export const DOCK_EDGE_PX = 22;
 export const DOCK_FLING = 0.5;
 export const DOCK_FLING_PX = 90;
 
-/** Wohin der Ring nach dem Loslassen gehoert: x ist seine Mitte, vx die waagrechte Geschwindigkeit in px pro ms. */
-export function settleRing(x: number, vx: number, width: number): { side: Side; docked: boolean } {
+export type Row = 'top' | 'bottom';
+
+/**
+ * Wohin der Ring nach dem Loslassen gehoert: x, y ist seine Mitte, vx die waagrechte Geschwindigkeit in px pro ms.
+ * Vier Ecken; angedockt wird nur am linken oder rechten Rand.
+ */
+export function settleRing(x: number, y: number, vx: number, width: number, height: number): { side: Side; row: Row; docked: boolean } {
   const side: Side = x < width / 2 ? 'left' : 'right';
   const edge = side === 'left' ? x : width - x;
   const outward = side === 'left' ? -vx : vx;
-  return { side, docked: edge <= DOCK_EDGE_PX || (outward > DOCK_FLING && edge <= DOCK_FLING_PX) };
+  return { side, row: y < height / 2 ? 'top' : 'bottom', docked: edge <= DOCK_EDGE_PX || (outward > DOCK_FLING && edge <= DOCK_FLING_PX) };
 }
 
 export const FAN_RADIUS = 100;
 export const FAN_BUTTON = 64;
 
-/** Mitten der drei Faecher-Knoepfe (sound, tune, more): im Bogen von oben zur Bildmitte hin, links gespiegelt. */
-export function fanPositions(side: Side, ringX: number, ringY: number): { x: number; y: number }[] {
-  const dir = side === 'right' ? -1 : 1;
+/** Mitten der drei Faecher-Knoepfe (sound, tune, more): im Bogen zur Bildmitte hin, links und oben gespiegelt. */
+export function fanPositions(side: Side, ringX: number, ringY: number, row: Row = 'bottom'): { x: number; y: number }[] {
+  const dx = side === 'right' ? -1 : 1;
+  const dy = row === 'bottom' ? -1 : 1;
   return [0, 45, 90].map((deg) => {
     const a = (deg * Math.PI) / 180;
-    return { x: ringX + dir * FAN_RADIUS * Math.sin(a), y: ringY - FAN_RADIUS * Math.cos(a) };
+    return { x: ringX + dx * FAN_RADIUS * Math.sin(a), y: ringY + dy * FAN_RADIUS * Math.cos(a) };
   });
 }
 

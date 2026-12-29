@@ -7,7 +7,8 @@ import { makeDraggable } from './ui/drag';
 import { Chrome, chromeKey, type PointerSample } from './ui/chrome';
 import { nextRenderMode, panelRows, RENDER_LABEL, RENDER_MODES, type RenderMode } from './ui/renderMode';
 import { createWakeLock } from './audio/wakeLock';
-import { canRecord, startRecording, type Recorder } from './ui/record';
+import { canRecord, download, startRecording, type Recorder } from './ui/record';
+import { createSpotLayer, type SpotLayer } from './mobile/spot';
 import type { AltPath } from './physics/engine';
 import { DEFAULT_PEAKS, PeakTracker, pickPeaks } from './audio/peaks';
 import { SweepGate, SweepOsc } from './audio/sweep';
@@ -687,11 +688,21 @@ async function main() {
   // Aufnahme: Canvas plus Audio des Inputs
   const recBtn = $<HTMLButtonElement>('rec');
   let rec: Recorder | null = null;
-  const toggleRecord = () => {
-    if (rec) {
-      rec.stop();
-      return;
-    }
+  const recordingListeners: ((on: boolean) => void)[] = [];
+  const videoListeners: ((file: File) => void)[] = [];
+  /** Handy: Markierung neben dem Canvas, solange "only the figure" aufgenommen wird. */
+  let spot: SpotLayer | null = null;
+  const endSpot = () => {
+    view.markerSink = null;
+    spot?.remove();
+    spot = null;
+    exciter.showPoint = $<HTMLInputElement>('showPoint').checked;
+  };
+  const recordingChanged = () => {
+    recBtn.textContent = rec ? 'stop and save' : 'record';
+    recordingListeners.forEach((fn) => fn(rec !== null));
+  };
+  const beginRecording = (deliver: (file: File) => void) => {
     try {
       let audio: MediaStream | null = null;
       if (input && ctx) {
@@ -702,17 +713,32 @@ async function main() {
       rec = startRecording(
         view.canvas,
         audio,
-        () => {
+        (file) => {
           rec = null;
-          recBtn.textContent = 'record';
+          endSpot();
+          recordingChanged();
+          if (file) deliver(file);
         },
         () => shell.notice(TEXTS.hints.recordFailed),
       );
-      recBtn.textContent = 'stop and save';
+      recordingChanged();
     } catch (e) {
+      endSpot();
       msg.textContent = `could not record, ${(e as Error).message.toLowerCase()}`;
       shell.notice(TEXTS.hints.recordFailed);
     }
+  };
+  const toggleRecord = () => (rec ? rec.stop() : beginRecording(download));
+  // Handy: die Datei wird erst ueber "save" gespeichert
+  const startPhoneRecording = (withSpot: boolean) => {
+    if (rec) return;
+    if (withSpot) exciter.showPoint = true;
+    else {
+      spot = createSpotLayer();
+      view.markerSink = spot.show;
+      view.draw(cur.field, cur.plate.nx, cur.plate.ny); // die Markierung steht nicht mehr im ersten Videobild
+    }
+    beginRecording((file) => videoListeners.forEach((fn) => fn(file)));
   };
   recBtn.addEventListener('click', toggleRecord);
 
@@ -791,7 +817,10 @@ async function main() {
     setTheme: (v) => setTheme(v, true),
     canRecord: () => canRecord(),
     recording: () => rec !== null,
-    toggleRecord,
+    startRecording: startPhoneRecording,
+    stopRecording: () => rec?.stop(),
+    onRecording: (fn) => void recordingListeners.push(fn),
+    onVideo: (fn) => void videoListeners.push(fn),
     canFullscreen: () => canFullscreen,
     toggleFullscreen,
   };

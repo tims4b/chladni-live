@@ -1,11 +1,12 @@
-// Aufnahme: Canvas-Stream plus Audio-Spur des Inputs, Download als webm oder mp4.
+// Aufnahme: Canvas-Stream plus Audio-Spur des Inputs, als mp4 oder, wo das nicht geht, als webm.
 
+/** Reihenfolge der Formate: mp4 mit H.264, mp4 nach Wahl des Browsers, dann webm. */
 export const MIME_CANDIDATES = [
+  'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+  'video/mp4',
   'video/webm;codecs=vp9,opus',
   'video/webm;codecs=vp8,opus',
   'video/webm',
-  'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-  'video/mp4',
 ];
 
 export function pickMime(supported: (m: string) => boolean): string {
@@ -32,30 +33,80 @@ export interface Recorder {
   stop(): void;
 }
 
-export function startRecording(canvas: HTMLCanvasElement, audio: MediaStream | null, onDone: () => void, onError: () => void = () => {}): Recorder {
+/**
+ * Startet im ersten Format, mit dem es wirklich geht (isTypeSupported sagt nicht immer die Wahrheit).
+ * onDone bekommt die fertige Datei, oder null, wenn nichts aufgenommen wurde.
+ */
+export function startRecording(canvas: HTMLCanvasElement, audio: MediaStream | null, onDone: (file: File | null) => void, onError: () => void = () => {}): Recorder {
   if (typeof MediaRecorder === 'undefined') throw new Error('recording is not supported here');
   const stream = canvas.captureStream(60);
   audio?.getAudioTracks().forEach((t) => stream.addTrack(t));
-  const mime = pickMime((m) => MediaRecorder.isTypeSupported(m));
-  const mr = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8_000_000 } : undefined);
   const chunks: Blob[] = [];
-  mr.ondataavailable = (e) => {
-    if (e.data.size) chunks.push(e.data);
-  };
-  mr.onerror = onError;
-  mr.onstop = () => {
-    if (!chunks.length) onError(); // nichts aufgenommen
+  let mr: MediaRecorder | null = null;
+  let failure: unknown = new Error('recording is not supported here');
+  for (const mimeType of MIME_CANDIDATES.filter((m) => MediaRecorder.isTypeSupported(m))) {
+    try {
+      const next = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
+      next.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
+      };
+      next.start(1000);
+      mr = next;
+      break;
+    } catch (e) {
+      failure = e;
+    }
+  }
+  if (!mr) {
     stream.getTracks().forEach((t) => t.stop());
-    const blob = new Blob(chunks, { type: mr.mimeType || 'video/webm' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = recordingName(new Date(), blob.type);
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    onDone();
+    throw failure;
+  }
+  const active = mr;
+  active.onerror = onError;
+  active.onstop = () => {
+    stream.getTracks().forEach((t) => t.stop());
+    if (!chunks.length) {
+      onError(); // nichts aufgenommen
+      onDone(null);
+      return;
+    }
+    // ohne Codec-Angabe: das Teilen-Fenster erwartet den reinen Typ
+    const type = (active.mimeType || 'video/webm').split(';')[0];
+    onDone(new File(chunks, recordingName(new Date(), type), { type }));
   };
-  mr.start(1000);
-  return { stop: () => mr.state !== 'inactive' && mr.stop() };
+  return { stop: () => active.state !== 'inactive' && active.stop() };
+}
+
+export function download(file: File): void {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+export type Saved = 'shared' | 'kept' | 'downloaded';
+
+/**
+ * Ueber das Teilen-Fenster des Systems, sonst als Download. Aus einem Tipp heraus aufrufen.
+ * 'kept': der Nutzer hat abgebrochen, die Datei bleibt zum erneuten Speichern.
+ */
+export async function saveVideo(
+  file: File,
+  nav: Partial<Pick<Navigator, 'share' | 'canShare'>>,
+  fallback: (file: File) => void = download,
+): Promise<Saved> {
+  const data = { files: [file] };
+  if (nav.share && nav.canShare?.(data)) {
+    try {
+      await nav.share(data);
+      return 'shared';
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return 'kept';
+    }
+  }
+  fallback(file);
+  return 'downloaded';
 }

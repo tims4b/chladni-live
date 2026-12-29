@@ -25,10 +25,13 @@ export function createMobileUi(q: URLSearchParams): MobileUi {
   let intro: Intro | null = null;
   let hintTimer: number | undefined;
   // Solange ein Blatt offen ist, liegt der Ring nicht darueber
-  const ring = createRing((target) => {
-    ring.setVisible(false);
-    sheets.open(target, ring.side);
-  });
+  const ring = createRing(
+    (target) => {
+      ring.setVisible(false);
+      sheets.open(target, ring.side);
+    },
+    () => api?.stopRecording(),
+  );
   const sheets = createSheets(() => api!, {
     closed: () => ring.setVisible(true),
     intro: () => startIntro(),
@@ -64,13 +67,17 @@ export function createMobileUi(q: URLSearchParams): MobileUi {
     if (!api) return;
     failing = api.soundStopped() ? failing + 1 : 0;
     ring.alert(failing >= 2 ? TEXTS.hints.soundStopped : null, () => api?.restart());
-    ring.setRecording(api.recording());
   };
 
   return {
     covering: () => intro?.covering() ?? false,
     attach(a) {
       api = a;
+      a.onRecording((on) => ring.setRecording(on));
+      a.onVideo((file) => {
+        ring.setVisible(false);
+        sheets.videoReady(file, ring.side);
+      });
       a.onInput(() => a.inputKind() && ring.clearHint());
       window.setInterval(watch, WATCH_MS);
       intro?.attach(a);

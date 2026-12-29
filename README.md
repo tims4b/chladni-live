@@ -14,6 +14,8 @@ On phones the app has its own layout: four short intro cards, then a single ring
 
 All texts of the phone layout are in [src/mobile/texts.ts](src/mobile/texts.ts). Change only what is between the quotes, keep the keys and the quotes, and save. With `npm run dev` the page updates by itself. `npm test` fails on an empty text, a colon, a dash or a capital letter and names the key.
 
+The texts for holding the phone sideways and for recording are `hints.rotate` and, under `record`, `inVideo`, `withSpot`, `onlyFigure`, `start`, `recording`, `ready`, `save` and `stop` (read by screen readers only).
+
 ## what is physical
 
 The modes are physical. They come from a finite element plate model (free edges, 40 modes per plate) that was checked against published eigenvalues. The assignment of pitch to mode is a design choice, not physics. The app does not excite the mode that resonates at the pitch it hears, because a physical mapping would leave most music driving nothing. Method, numbers and limits are in [docs/VERIFICATION.md](docs/VERIFICATION.md), the design reasoning is in [DECISIONS.md](DECISIONS.md).

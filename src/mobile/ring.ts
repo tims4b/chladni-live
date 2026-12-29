@@ -3,12 +3,16 @@
 
 import { button, el } from './dom';
 import { icon } from './icons';
-import { fanPositions, settleRing, type Side } from './logic';
+import { fanPositions, settleRing, type Row, type Side } from './logic';
 import { KEYS, read, write } from './storage';
 import { TEXTS } from './texts';
 
 const DRAG_PX = 6;
 const HINT_MS = 6000;
+/** Der Hinweis zum angedockten Ring bleibt kuerzer. */
+const DOCK_HINT_MS = 4000;
+/** Danach verschwindet der angedockte Streifen; seine Flaeche bleibt antippbar. */
+const STRIP_FADE_MS = 3000;
 
 export type FanTarget = 'sound' | 'tune' | 'more';
 
@@ -20,12 +24,18 @@ export interface Ring {
   clearHint(): void;
   /** Dauerhafter, antippbarer Hinweis mit Zeichen am Ring; null nimmt ihn zurueck. */
   alert(text: string | null, onTap?: () => void): void;
+  /** Waehrend der Aufnahme steht "recording" am Ring, ein Antippen beendet sie und der Ring bleibt sichtbar. */
   setRecording(on: boolean): void;
+  readonly row: Row;
   closeFan(): void;
 }
 
-export function createRing(open: (target: FanTarget) => void): Ring {
+export function createRing(open: (target: FanTarget) => void, stopRecording: () => void): Ring {
   let side: Side = read(KEYS.ringSide) === 'left' ? 'left' : 'right';
+  let row: Row = read(KEYS.ringRow) === 'top' ? 'top' : 'bottom';
+  let recording = false;
+  let fadeTimer: number | undefined;
+  let faded = false;
   let docked = false;
   let fanOpen = false;
   let visible = false;
@@ -59,14 +69,32 @@ export function createRing(open: (target: FanTarget) => void): Ring {
   const render = () => {
     layer.hidden = !visible;
     layer.dataset.side = side;
+    layer.dataset.row = row;
+    // Meldungen oben weichen dem Ring in einer oberen Ecke aus
+    document.documentElement.classList.toggle('ring-top', row === 'top');
+    layer.classList.toggle('recording', recording);
+    // angedockt verschwindet der Streifen nach kurzer Zeit, nie waehrend einer Aufnahme oder mit Warnung
+    if (docked && !recording && warning === null) {
+      if (!faded && fadeTimer === undefined)
+        fadeTimer = window.setTimeout(() => {
+          fadeTimer = undefined;
+          faded = true;
+          render();
+        }, STRIP_FADE_MS);
+    } else {
+      clearTimeout(fadeTimer);
+      fadeTimer = undefined;
+      faded = false;
+    }
+    strip.classList.toggle('faded', faded);
     scrim.hidden = !fanOpen;
     fan.forEach((b) => (b.hidden = !fanOpen));
     ring.hidden = docked;
     strip.hidden = !docked;
     ring.replaceChildren(icon(fanOpen ? 'close' : 'ring', 34), mark());
-    ring.setAttribute('aria-label', fanOpen ? TEXTS.ring.close : TEXTS.ring.open);
+    ring.setAttribute('aria-label', recording ? TEXTS.record.stop : fanOpen ? TEXTS.ring.close : TEXTS.ring.open);
     ring.setAttribute('aria-expanded', String(fanOpen));
-    const text = warning ?? note;
+    const text = warning ?? (recording ? TEXTS.record.recording : note);
     hint.hidden = fanOpen || text === null;
     hint.textContent = text;
     hint.classList.toggle('docked', docked);
@@ -75,7 +103,7 @@ export function createRing(open: (target: FanTarget) => void): Ring {
 
   const placeFan = () => {
     const r = ring.getBoundingClientRect();
-    fanPositions(side, r.left + r.width / 2, r.top + r.height / 2).forEach((p, i) => {
+    fanPositions(side, r.left + r.width / 2, r.top + r.height / 2, row).forEach((p, i) => {
       fan[i].style.left = `${p.x}px`;
       fan[i].style.top = `${p.y}px`;
     });
@@ -85,19 +113,28 @@ export function createRing(open: (target: FanTarget) => void): Ring {
     fanOpen = false;
     render();
   }
+  let fanSize = '';
+  const windowSize = () => `${window.innerWidth}x${window.innerHeight}`;
   const toggleFan = () => {
+    if (recording) {
+      stopRecording();
+      return;
+    }
     fanOpen = !fanOpen;
     note = null;
     render();
-    if (fanOpen) placeFan();
+    if (fanOpen) {
+      fanSize = windowSize();
+      placeFan();
+    }
   };
-  const showNote = (text: string) => {
+  const showNote = (text: string, ms = HINT_MS) => {
     note = text;
     clearTimeout(hintTimer);
     hintTimer = window.setTimeout(() => {
       note = null;
       render();
-    }, HINT_MS);
+    }, ms);
     render();
   };
   const dock = () => {
@@ -107,7 +144,7 @@ export function createRing(open: (target: FanTarget) => void): Ring {
     render();
     if (read(KEYS.dockHint) !== '1') {
       write(KEYS.dockHint, '1');
-      showNote(TEXTS.hints.ringBack);
+      showNote(TEXTS.hints.ringBack, DOCK_HINT_MS);
     }
   };
 
@@ -137,10 +174,12 @@ export function createRing(open: (target: FanTarget) => void): Ring {
     const first = d.trail[0];
     const vx = (e.clientX - first.x) / Math.max(1, e.timeStamp - first.t);
     const r = ring.getBoundingClientRect();
-    const next = settleRing(r.left + r.width / 2, vx, window.innerWidth);
+    const next = settleRing(r.left + r.width / 2, r.top + r.height / 2, vx, window.innerWidth, window.innerHeight);
     ring.style.transform = '';
     side = next.side;
+    row = next.row;
     write(KEYS.ringSide, side);
+    write(KEYS.ringRow, row);
     if (next.docked) dock();
     else render();
   };
@@ -155,13 +194,17 @@ export function createRing(open: (target: FanTarget) => void): Ring {
   });
   hint.addEventListener('click', () => {
     if (warning !== null) warningTap?.();
+    else if (recording) stopRecording();
     else {
       note = null;
       render();
     }
   });
   scrim.addEventListener('pointerdown', closeFan);
-  window.addEventListener('resize', closeFan);
+  // Kurz quer und zurueck laesst den Faecher offen
+  window.addEventListener('resize', () => {
+    if (window.innerWidth <= window.innerHeight && windowSize() !== fanSize) closeFan();
+  });
 
   layer.append(scrim, ...fan, ring, strip, hint);
   document.body.append(layer);
@@ -170,6 +213,9 @@ export function createRing(open: (target: FanTarget) => void): Ring {
   return {
     get side() {
       return side;
+    },
+    get row() {
+      return row;
     },
     setVisible(on) {
       visible = on;
@@ -187,7 +233,13 @@ export function createRing(open: (target: FanTarget) => void): Ring {
       warning = text;
       render();
     },
-    setRecording: (on) => layer.classList.toggle('recording', on),
+    setRecording(on) {
+      if (on === recording) return;
+      recording = on;
+      fanOpen = false;
+      note = null;
+      render();
+    },
     closeFan,
   };
 }

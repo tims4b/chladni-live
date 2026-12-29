@@ -23,6 +23,8 @@ export const KEYS = {
   look: 'chladni.m.look',
   size: 'chladni.m.size',
   ringSide: 'chladni.m.ringSide',
+  ringRow: 'chladni.m.ringRow',
+  video: 'chladni.m.video',
   ringHint: 'chladni.m.ringHint',
   dockHint: 'chladni.m.dockHint',
 } as const;

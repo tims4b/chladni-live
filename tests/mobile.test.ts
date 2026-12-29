@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LINE_PX, cellSize, fanPositions, isInAppBrowser, isMobile, micProblem, needsRebuild, settleRing, FAN_BUTTON } from '../src/mobile/logic';
+import { LINE_PX, cellSize, fanPositions, isInAppBrowser, isMobile, isSideways, micProblem, needsRebuild, settleRing, FAN_BUTTON } from '../src/mobile/logic';
 import { AUDIO_EXTENSIONS, TOUCH_ACCEPT, isAudioFile } from '../src/audio/files';
 import { asciiGrid, LINE_HEIGHT } from '../src/render/ramp';
 import { Exciter } from '../src/input/exciter';
@@ -47,15 +47,15 @@ describe('plate choice with room for the browser bar', () => {
 
 describe('ring', () => {
   it('snaps to the nearer lower corner', () => {
-    expect(settleRing(100, 0, 375)).toEqual({ side: 'left', docked: false });
-    expect(settleRing(300, 0, 375)).toEqual({ side: 'right', docked: false });
+    expect(settleRing(100, 700, 0, 375, 812)).toEqual({ side: 'left', row: 'bottom', docked: false });
+    expect(settleRing(300, 100, 0, 375, 812)).toEqual({ side: 'right', row: 'top', docked: false });
   });
   it('docks when dragged over the edge or flicked at it', () => {
-    expect(settleRing(370, 0, 375)).toEqual({ side: 'right', docked: true });
-    expect(settleRing(-5, 0, 375)).toEqual({ side: 'left', docked: true });
-    expect(settleRing(320, 1.2, 375)).toEqual({ side: 'right', docked: true });
-    expect(settleRing(60, -1.2, 375)).toEqual({ side: 'left', docked: true });
-    expect(settleRing(200, 1.2, 375).docked).toBe(false); // a flick across the screen only moves it
+    expect(settleRing(370, 700, 0, 375, 812)).toEqual({ side: 'right', row: 'bottom', docked: true });
+    expect(settleRing(-5, 80, 0, 375, 812)).toEqual({ side: 'left', row: 'top', docked: true });
+    expect(settleRing(320, 700, 1.2, 375, 812)).toEqual({ side: 'right', row: 'bottom', docked: true });
+    expect(settleRing(60, 700, -1.2, 375, 812)).toEqual({ side: 'left', row: 'bottom', docked: true });
+    expect(settleRing(200, 700, 1.2, 375, 812).docked).toBe(false); // a flick across the screen only moves it
   });
   it('fans three buttons toward the middle, mirrored on the left, all on screen', () => {
     for (const [w, h] of [[375, 812], [812, 375], [360, 800], [667, 325]]) {
@@ -143,5 +143,26 @@ describe('audio file picker', () => {
     for (const e of AUDIO_EXTENSIONS) expect(isAudioFile(`Song${e.toUpperCase()}`, '')).toBe(true);
     expect(isAudioFile('x.bin', 'audio/x-m4a')).toBe(true);
     expect(isAudioFile('notes.txt', 'text/plain')).toBe(false);
+  });
+});
+
+describe('portrait only on phones', () => {
+  it('counts only a phone held sideways', () => {
+    expect(isSideways(true, 812, 375)).toBe(true);
+    expect(isSideways(true, 375, 812)).toBe(false);
+    expect(isSideways(false, 1440, 900)).toBe(false);
+  });
+});
+
+describe('fan in the upper corners', () => {
+  it('opens downward and stays on screen', () => {
+    for (const [side, x] of [['left', 42], ['right', 333]] as const) {
+      const spots = fanPositions(side, x, 90, 'top');
+      for (const p of spots) {
+        expect(p.y).toBeGreaterThanOrEqual(90 - 1e-9);
+        expect(p.x - FAN_BUTTON / 2).toBeGreaterThanOrEqual(0);
+        expect(p.x + FAN_BUTTON / 2).toBeLessThanOrEqual(375);
+      }
+    }
   });
 });

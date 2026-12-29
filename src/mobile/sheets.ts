@@ -1,12 +1,14 @@
 // Die Blaetter "sound", "tune" und "more": von unten, im Querformat von der Seite.
 // Darueber bleibt die Figur bedienbar.
 
+import { saveVideo } from '../ui/record';
 import type { AppApi } from './api';
 import { button, el } from './dom';
 import { icon } from './icons';
 import { DENSITIES, type MicProblem, type Side } from './logic';
 import { micText } from './micText';
 import type { FanTarget } from './ring';
+import { KEYS, read, write } from './storage';
 import { TEXTS } from './texts';
 
 const SWIPE_DOWN_PX = 60;
@@ -14,6 +16,8 @@ const SWIPE_DOWN_PX = 60;
 export interface Sheets {
   open(target: FanTarget, ringSide: Side): void;
   close(): void;
+  /** Nach dem Stopp: die Aufnahme zum Speichern anbieten. */
+  videoReady(file: File, ringSide: Side): void;
 }
 
 export function createSheets(api: () => AppApi, hooks: { closed(): void; intro(): void }): Sheets {
@@ -170,18 +174,25 @@ export function createSheets(api: () => AppApi, hooks: { closed(): void; intro()
     for (const text of [TEXTS.about.first, TEXTS.about.second, TEXTS.about.third]) body.append(el('p', '', text));
   };
 
+  const recordSheet = (side: Side) => {
+    const T = TEXTS.record;
+    const body = frame(TEXTS.more.record, side);
+    const video = () => (read(KEYS.video) === 'spot' ? 'spot' : 'figure');
+    body.append(
+      choice(T.inVideo, [['spot', T.withSpot], ['figure', T.onlyFigure]], video, (v) => write(KEYS.video, v)),
+      button('m-btn', T.start, () => {
+        const withSpot = video() === 'spot';
+        close();
+        api().startRecording(withSpot);
+      }),
+    );
+  };
+
   const more = (body: HTMLElement, side: Side) => {
     const T = TEXTS.more;
     const a = api();
     if (a.canRecord()) {
-      const rec = button('m-btn', T.record, () => {
-        a.toggleRecord();
-        refresh?.();
-      });
-      refresh = () => rec.setAttribute('aria-pressed', String(a.recording()));
-      refresh();
-      ticker = window.setInterval(() => refresh?.(), 300);
-      body.append(rec);
+      body.append(button('m-btn', T.record, () => recordSheet(side)));
     }
     if (a.canFullscreen()) body.append(button('m-btn', T.fullscreen, () => a.toggleFullscreen()));
     body.append(
@@ -202,5 +213,14 @@ export function createSheets(api: () => AppApi, hooks: { closed(): void; intro()
       else more(body, side);
     },
     close,
+    videoReady(file, side) {
+      const T = TEXTS.record;
+      const body = frame(TEXTS.more.record, side);
+      body.append(
+        el('p', '', T.ready),
+        // share muss direkt im Tipp aufgerufen werden
+        button('m-btn', T.save, () => void saveVideo(file, navigator).then((r) => r !== 'kept' && close())),
+      );
+    },
   };
 }

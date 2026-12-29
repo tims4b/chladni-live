@@ -88,6 +88,20 @@ export const TEXTS = {
     second: "everything stays in your browser. nothing gets recorded or sent anywhere, no cookies etc. only your settings are stored on your phone.",
     third: "there is more to play with on a laptop in chrome, like catching the sound your computer plays.",
   },
+  record: {
+    // Blatt "record" im Menue "more"
+    inVideo: "in the video",
+    withSpot: "with the spot",
+    onlyFigure: "only the figure",
+    start: "start",
+    // am Ring, waehrend aufgenommen wird
+    recording: "recording",
+    // nach dem Stopp
+    ready: "your video is ready",
+    save: "save",
+    // nur fuer Screenreader
+    stop: "stop recording",
+  },
   meter: {
     // Messanzeige oben links, nur mit ?debug=1
     fps: "fps",

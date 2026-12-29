@@ -71,7 +71,8 @@ html.mobile #panel, html.mobile #about, html.mobile #hint, html.mobile #fs { dis
 .m-ring-layer .m-strip { z-index: 28; width: 44px; height: 64px; padding: 0; display: flex; border: 0; background: none; bottom: calc(12px + env(safe-area-inset-bottom)); }
 [data-side="right"] .m-strip { right: env(safe-area-inset-right); justify-content: flex-end; }
 [data-side="left"] .m-strip { left: env(safe-area-inset-left); justify-content: flex-start; }
-.m-strip-face { position: relative; width: 14px; height: 64px; box-sizing: border-box; background: var(--bg); border: 1px solid var(--fg); }
+.m-strip-face { position: relative; width: 14px; height: 64px; box-sizing: border-box; background: var(--bg); border: 1px solid var(--fg); transition: opacity .4s; }
+.m-strip.faded .m-strip-face { opacity: 0; }
 .m-mark { display: none; position: absolute; top: 2px; right: 2px; width: 10px; height: 10px; background: var(--fg); border: 1px solid var(--bg); }
 .warn .m-mark, .recording .m-mark { display: block; }
 .recording:not(.warn) .m-mark { border-radius: 50%; }
@@ -82,6 +83,12 @@ html.mobile #panel, html.mobile #about, html.mobile #hint, html.mobile #fs { dis
 [data-side="left"] .m-hint { left: calc(80px + env(safe-area-inset-left)); }
 [data-side="right"] .m-hint.docked { right: calc(54px + env(safe-area-inset-right)); }
 [data-side="left"] .m-hint.docked { left: calc(54px + env(safe-area-inset-left)); }
+
+/* Obere Ecken: dieselben Abstaende zum sicheren Bereich, von oben */
+.m-ring-layer[data-row="top"] .m-ring { bottom: auto; top: calc(16px + env(safe-area-inset-top)); }
+.m-ring-layer[data-row="top"] .m-strip { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
+.m-ring-layer[data-row="top"] .m-hint { bottom: auto; top: calc(22px + env(safe-area-inset-top)); }
+html.ring-top .m-notice { top: calc(84px + env(safe-area-inset-top)); }
 
 /* Blaetter */
 .m-sheet.win { left: 0; right: 0; bottom: 0; z-index: 30; display: flex; flex-direction: column; max-height: 58dvh; box-shadow: none; border-width: 1px 0 0;

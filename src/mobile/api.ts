@@ -31,7 +31,12 @@ export interface AppApi {
   setTheme(v: 'dark' | 'light'): void;
   canRecord(): boolean;
   recording(): boolean;
-  toggleRecord(): void;
+  /** Aus einem Tipp heraus aufrufen. withSpot: die Anregungsstelle ist im Video zu sehen. */
+  startRecording(withSpot: boolean): void;
+  stopRecording(): void;
+  onRecording(fn: (on: boolean) => void): void;
+  /** Die fertige Aufnahme. */
+  onVideo(fn: (file: File) => void): void;
   canFullscreen(): boolean;
   toggleFullscreen(): void;
 }
