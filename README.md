@@ -8,13 +8,19 @@ Live at https://chladni.stereotib.com/
 
 Pick an input (mic, system audio or a file) in the panel and play something. Move your cursor to move the exciter, the point where the plate is driven. Press `e` to switch the exciter between hand, fixed and auto, `h` for the panel and `f` for fullscreen.
 
+On phones the app has its own layout: four short intro cards, then a single ring over the figure that opens sound, tune and more. Drag your finger to move the exciter.
+
+## editing the mobile texts
+
+All texts of the phone layout are in [src/mobile/texts.ts](src/mobile/texts.ts). Change only what is between the quotes, keep the keys and the quotes, and save. With `npm run dev` the page updates by itself. `npm test` fails on an empty text, a colon or a dash and names the key.
+
 ## what is physical
 
 The modes are physical. They come from a finite element plate model (free edges, 40 modes per plate) that was checked against published eigenvalues. The assignment of pitch to mode is a design choice, not physics. The app does not excite the mode that resonates at the pitch it hears, because a physical mapping would leave most music driving nothing. Method, numbers and limits are in [docs/VERIFICATION.md](docs/VERIFICATION.md), the design reasoning is in [DECISIONS.md](DECISIONS.md).
 
 ## browser support
 
-Chrome and Edge on desktop are the target. Microphone and file input work in current Firefox and Safari as well. System audio only works in Chrome and Edge on desktop and is switched off elsewhere. Mobile browsers run the app with microphone or file input, touch moves the exciter. The microphone needs https or localhost.
+Chrome and Edge on desktop are the target. Microphone and file input work in current Firefox and Safari as well. System audio only works in Chrome and Edge on desktop and is switched off elsewhere. Phones and tablets run the app with microphone or file input. The microphone needs https or localhost.
 
 ## run it locally
 

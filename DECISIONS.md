@@ -101,6 +101,19 @@ the debug overlay (key d) with its sliders, `window.__bench` and the test entrie
 
 safari draws the characters on the canvas softer than chrome, on the same screen and in the same window. two things were tested against it, a glyph atlas (every character drawn once and then copied onto whole pixels) and extra sharpening of those characters. in real safari neither made a visible difference, so both were removed again. the about box names chrome as the recommended browser instead.
 
+## phone layout
+
+- **detection**: the phone layout applies when the pointer is coarse and the shorter window side is under 600 css pixels. it follows changes such as turning the device. a narrow desktop window keeps the desktop layout.
+- **tablets keep the desktop layout**: there is room for the panel and the about box without covering the figure. they only get larger targets (at least 44 points high) on coarse pointers.
+- **a ring with a fan**: nothing but the ring lies over the figure. it can be moved to either lower corner or docked at the edge. a panel as on the desktop would cover half of a phone.
+- **three buttons**: sound, tune and more. what is changed often is one tap away, everything rare sits under more. font, charset, own font files and system audio stay on the desktop.
+- **character size**: the line height is 18 css pixels by default on phones (about 38 columns on a 375 pixel wide screen), with 22 and 15 as choices. the desktop value of 14 gave characters about 1.2 mm wide on a phone.
+- **touch mode**: the exciter follows the finger without snapping to grid points and stays where it is let go. snapping is made for a precise pointer and felt sticky under a finger. the desktop modes are unchanged.
+- **room in the plate choice**: a phone picks a new plate only after turning or a size change of more than 25 percent. the browser bar sliding in and out stays below that, so the figure does not jump.
+- **home screen app later**: a manifest and offline use need their own decisions on updates and caching. the layout in the browser comes first.
+- **one text file**: all visible and screen reader texts of the phone layout are in `src/mobile/texts.ts`, so they can be edited without reading code. a test checks them.
+- **sound**: the audio context is resumed when the page comes back and on the next tap, the screen stays on while an input runs on touch devices, and recordings get the file extension of their actual format.
+
 ## tried and dropped
 
 - **150 modes per plate** (exported and measured): eigenvalues are converged (6 mm against 3 mm within 0.03 % up to mode 150), shapes and fixtures matched, and the frame time stayed fine (5 to 9 ms with the page). it did not improve the product: texture became almost only white with hardly any motion, because 150 modes spread the energy so evenly that no figure stands out. cost was 15 MB of data and about 4 times the superposition time. back to 40.
